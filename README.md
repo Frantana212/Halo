@@ -23,6 +23,13 @@ node server.js            # open http://localhost:3000
 ```
 On a VPS, keep it running with `pm2 start server.js` or a systemd service, and put it behind HTTPS (Caddy or nginx).
 
+## Card payments (Duffel Cards)
+Customers pay by card in Duffel's secure card form, an iframe from Duffel, so card numbers never touch your server. Their bank may ask them to confirm with 3D Secure. The airline then charges the card for the fare.
+- The card form is a React component, so `npm run build` bundles it into `public/halo-card.js`. Vercel runs this automatically. On your own server, run `npm install && npm run build` once.
+- Test mode: use card `4242 4242 4242 4242`, any future expiry and any CVC. If a bank code is asked for, enter `111-111`. Test cards only work on Duffel Airways flights.
+- Live mode: Duffel support must approve card payments for your account first. Then set `ALLOW_LIVE_BOOKINGS=true`.
+- Your own fee: Duffel Cards charges the exact airline fare. A separate service fee would need its own charge, for example through Stripe.
+
 ## What the server does
 | Endpoint | Purpose |
 |---|---|
@@ -31,7 +38,8 @@ On a VPS, keep it running with `pm2 start server.js` or a systemd service, and p
 | `POST /api/search` | Creates a Duffel offer request and returns offers |
 | `POST /api/flex` | Same search at ±1–3 days, cheapest per day (up to 6 extra searches) |
 | `GET /api/offer?id=` | Re-checks the latest price before checkout |
-| `POST /api/book` | Creates the order, re-checking the price first |
+| `POST /api/card-key` | Short-lived key for the card form and the 3D Secure check |
+| `POST /api/book` | Creates the order, paid by card (or from the balance in test mode) |
 
 ## Before taking real money (going live)
 Live bookings are **switched off by default**, even with a live key. `api/book.js` pays Duffel from your Duffel balance, so you must charge the customer first. To go live:

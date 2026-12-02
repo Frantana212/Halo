@@ -1,12 +1,14 @@
 import { handler, duffel, body, httpError, bookingEnabled, mode } from '../lib/duffel.js';
 
 // POST /api/book
-// { offerId, expectedTotal, passengers:[{id,title,given_name,family_name,born_on,gender}], email, phone }
+// { offerId, expectedTotal, threeDSecureSessionId, passengers:[{id,title,given_name,family_name,born_on,gender}], email, phone }
 //
-// IMPORTANT: this pays Duffel from your Duffel balance. In test mode that is
-// play money. Before going live you must take payment from the customer first
-// (Duffel Payments or Stripe) and only then call this. Live bookings stay
-// switched off until you set ALLOW_LIVE_BOOKINGS=true.
+// Payment: the customer's card, captured by Duffel's card form and checked by
+// 3D Secure in the browser (threeDSecureSessionId). The airline charges the card
+// for the fare. Without a session id the order is paid from your Duffel balance,
+// which is only allowed in test mode.
+// Live bookings stay switched off until Duffel approves card payments for your
+// account and you set ALLOW_LIVE_BOOKINGS=true.
 const TITLES = ['mr', 'ms', 'mrs', 'miss', 'dr'];
 
 export default handler(['POST'], async (req) => {
@@ -22,6 +24,9 @@ export default handler(['POST'], async (req) => {
   const phone = String(b.phone || '').replace(/[\s()-]/g, '');
   if (!/^\S+@\S+\.\S+$/.test(email)) throw httpError(400, 'Enter a valid email.');
   if (!/^\+\d{7,15}$/.test(phone)) throw httpError(400, 'Enter a phone number with country code, e.g. +447700900123.');
+  const sid = b.threeDSecureSessionId ? String(b.threeDSecureSessionId) : '';
+  if (sid && !/^[A-Za-z0-9_]{6,100}$/.test(sid)) throw httpError(400, 'Invalid card check reference.');
+  if (!sid && mode() !== 'test') throw httpError(400, 'Card payment is required.');
   const pax = Array.isArray(b.passengers) ? b.passengers : [];
   if (!pax.length || pax.length > 9) throw httpError(400, 'Passenger details are missing.');
 
@@ -49,7 +54,9 @@ export default handler(['POST'], async (req) => {
       type: 'instant',
       selected_offers: [offerId],
       passengers,
-      payments: [{ type: 'balance', currency: offer.total_currency, amount: offer.total_amount }],
+      payments: [sid
+        ? { type: 'card', currency: offer.total_currency, amount: offer.total_amount, three_d_secure_session_id: sid }
+        : { type: 'balance', currency: offer.total_currency, amount: offer.total_amount }],
     },
   });
   return {
@@ -58,5 +65,6 @@ export default handler(['POST'], async (req) => {
     total: Number(order.total_amount),
     currency: order.total_currency,
     test: mode() === 'test',
+    paidBy: sid ? 'card' : 'balance',
   };
 });

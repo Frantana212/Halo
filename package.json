@@ -3,7 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Halo flight search — front end plus a small Duffel API server",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "description": "Halo flight search \u2014 front end plus a small Duffel API server",
+  "scripts": {
+    "build": "esbuild checkout/card.jsx --bundle --minify --format=iife --platform=browser --target=es2019 --jsx=automatic --loader:.jsx=jsx --define:process.env.NODE_ENV='\"production\"' --define:global=window --outfile=public/halo-card.js",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@duffel/components": "3.17.1",
+    "esbuild": "0.24.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
 }

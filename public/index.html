@@ -194,6 +194,8 @@ footer button{background:none;border:0;color:var(--mute);padding:8px}
 .paxcard{border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;margin-top:12px}
 .paxcard h4{margin:10px 0 0;font-size:15px}
 .grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.cardbox{background:#fff;border-radius:14px;padding:10px;margin-top:12px;min-height:90px;color:#14161a}
+.testcard{background:var(--bg);border:1px dashed var(--line2);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;color:var(--soft)}
 .okline{color:var(--go);font-size:14px}.warnline{color:var(--amber);font-size:14px}
 </style>
 </head>
@@ -289,6 +291,7 @@ footer button{background:none;border:0;color:var(--mute);padding:8px}
 
 <div class="ov" id="ov" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><button class="x" id="mx" aria-label="Close">×</button><div id="mb"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
+<script src="/halo-card.js" defer></script>
 
 <script>
 {
@@ -598,8 +601,9 @@ async function refreshAlerts(){
 
 /* ---------- account & modals ---------- */
 let lastFocus=null;
-function modal(html){if($('#ov').hidden)lastFocus=document.activeElement;$('#mb').innerHTML=html;$('#ov').hidden=false;const f=$('#mb').querySelector('input,select,button')||$('#mx');setTimeout(()=>f.focus(),30)}
-function close(){$('#ov').hidden=true;$('#mb').innerHTML='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+function dropCard(){if(BK.card){try{BK.card.unmount()}catch(e){}BK.card=null}}
+function modal(html){dropCard();if($('#ov').hidden)lastFocus=document.activeElement;$('#mb').innerHTML=html;$('#ov').hidden=false;const f=$('#mb').querySelector('input,select,button')||$('#mx');setTimeout(()=>f.focus(),30)}
+function close(){dropCard();$('#ov').hidden=true;$('#mb').innerHTML='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
 function acctUI(){const u=store.get('user',null);$('#acct').textContent=u?'Hi, '+u.name.split(' ')[0]:'Sign in'}
 function signIn(){modal(`<h3 class="disp" id="mt">Sign in to Halo</h3><p class="small">Keeps your name and contact details on this device to fill in bookings faster.</p>
 <form id="fSign"><label class="fld"><span class="lab">Full name</span><input name="fullname" required autocomplete="name"></label><label class="fld"><span class="lab">Email</span><input name="email" type="email" required autocomplete="email"></label><label class="fld"><span class="lab">Mobile, with country code</span><input name="phone" type="tel" placeholder="+44 7700 900123" autocomplete="tel"></label>
@@ -636,38 +640,76 @@ ${BK.pax.map((p,k)=>`<div class="paxcard"><h4 class="disp">${p.kind} ${p.kind===
   if(BK.step===1){
     if(API.live)modal(`<h3 class="disp" id="mt">Checking the price with the airline</h3>${steps()}${summary()}
 <p id="pc" style="margin:16px 0 0">${BK.busy?'<span class="spin"></span> Confirming the latest fare…':BK.err?`<span class="warnline">${esc(BK.err)}</span>`:BK.note}</p>
-<div class="mact"><button class="btn out" data-bk="0">Back</button><button class="btn amb" data-bk="2" ${BK.busy||BK.err?'disabled':''}>Review</button></div>`);
+<div class="mact"><button class="btn out" data-bk="0">Back</button><button class="btn amb" data-bk="2" ${BK.busy||BK.err?'disabled':''}>Continue to payment</button></div>`);
     else{const nb=o.demoBags||0;modal(`<h3 class="disp" id="mt">Make it yours</h3>${steps()}
 ${nb?`<label class="opt"><input type="checkbox" data-x="bag" ${BK.bag?'checked':''}><div>Checked bag, 23 kg<small>${nb} of your flights have no checked bag</small></div><b>${gbp(nb*n*35)}</b></label>`:'<p class="small">Every flight already includes a checked bag.</p>'}
 <label class="opt"><input type="checkbox" data-x="seat" ${BK.seat?'checked':''}><div>Extra-legroom seats<small>Every flight, every traveller</small></div><b>${gbp(o.slices.length*n*29)}</b></label>
 <label class="opt"><input type="checkbox" data-x="flexT" ${BK.flexT?'checked':''}><div>Flexible ticket<small>Change dates once with no airline fee</small></div><b>${gbp(n*45)}</b></label>
 <div class="sumrow" style="margin-top:14px;border:0"><span>Total so far</span><b id="bkT">${gbp(bkTotal())}</b></div>
 <div class="mact"><button class="btn out" data-bk="0">Back</button><button class="btn amb" data-bk="2">Review</button></div>`)}}
-  if(BK.step===2){const can=!API.live||API.booking;modal(`<h3 class="disp" id="mt">Review & confirm</h3>${steps()}${summary()}
+  if(BK.step===2&&API.live){const can=API.booking;modal(`<h3 class="disp" id="mt">Pay & confirm</h3>${steps()}${summary()}
+<div class="sumrow" style="border:0"><b>Total · ${n} traveller${n>1?'s':''} · ${S.cabin}</b><b style="font-size:22px;color:var(--amber)">${money(BK.price,o.currency)}</b></div>
+<p class="small">${BK.pax.map(p=>esc(p.given+' '+p.family)).join(', ')} · tickets to ${esc(BK.email)}</p>
+${can?`<span class="lab" style="margin-top:8px">Card details</span><div class="cardbox" id="cardBox"></div>
+${API.mode==='test'?'<div class="testcard"><b>Test mode.</b> Use card 4242 4242 4242 4242, any future expiry, any 3-digit CVC. If your bank asks for a code, enter 111-111. Nothing is charged.</div>':'<p class="small">Your card is charged by the airline. Your bank may ask you to confirm the payment.</p>'}`
+:'<p class="small">Booking is switched off until card payments are approved for this account. Your details have not been sent.</p>'}
+<p class="small" id="pstat" style="min-height:1.2em"></p><p class="err" id="cErr"></p>
+<div class="mact"><button class="btn out" data-bk="0" id="bkBack">Back</button><button class="btn amb" id="confirm" ${can?'':'disabled'}>Pay ${money(BK.price,o.currency)}</button></div>`);if(can)mountCard()}
+  else if(BK.step===2){modal(`<h3 class="disp" id="mt">Review & confirm</h3>${steps()}${summary()}
 <div class="sumrow"><span>Fare · ${n} traveller${n>1?'s':''} · ${S.cabin}</span><span>${money(BK.price,o.currency)}</span></div>
 ${extrasCost()?`<div class="sumrow"><span>Extras</span><span>${money(extrasCost(),o.currency)}</span></div>`:''}
 <div class="sumrow" style="border:0"><b>Total</b><b style="font-size:22px;color:var(--amber)">${money(bkTotal(),o.currency)}</b></div>
 <p class="small">${BK.pax.map(p=>esc(p.given+' '+p.family)).join(', ')} · tickets to ${esc(BK.email)}</p>
-<p class="small">${!API.live?'Demo booking: no payment is taken and no airline is contacted.':API.mode==='test'?'Duffel test mode: creates a test order, nothing is charged.':API.booking?'Your card will be charged and tickets issued by the airline.':'Booking is switched off until payments are set up. Your details have not been sent.'}</p>
-<p class="err" id="cErr">${esc(BK.err)}</p>
-<div class="mact"><button class="btn out" data-bk="${API.live?0:1}">Back</button><button class="btn amb" id="confirm" ${!can||BK.busy?'disabled':''}>${BK.busy?'<span class="spin"></span> Booking…':'Confirm booking'}</button></div>`)}
-  if(BK.step===3)modal(`<h3 class="disp" id="mt">You're going ✈</h3><p style="color:var(--soft)">Booking reference</p><div class="ref" id="refv">${esc(BK.ref)}</div><p class="small" style="margin-top:12px">${BK.kind==='demo'?'Demo booking saved to Trips on this device.':BK.kind==='test'?'Duffel test order created. Saved to Trips.':'Confirmed with the airline. Saved to Trips on this device.'}</p><div class="mact"><button class="btn out" id="copyRef">Copy reference</button><button class="btn pri" id="mclose">Done</button></div>`);
+<p class="small">Demo booking: no payment is taken and no airline is contacted.</p>
+<p class="err" id="cErr"></p>
+<div class="mact"><button class="btn out" data-bk="1">Back</button><button class="btn amb" id="confirm">Confirm booking</button></div>`)}
+  if(BK.step===3)modal(`<h3 class="disp" id="mt">You're going ✈</h3><p style="color:var(--soft)">Booking reference</p><div class="ref" id="refv">${esc(BK.ref)}</div><p class="small" style="margin-top:12px">${BK.kind==='demo'?'Demo booking saved to Trips on this device.':BK.kind==='test'?'Duffel test order paid with a test card. Nothing was charged. Saved to Trips.':'Paid and confirmed with the airline. Saved to Trips on this device.'}</p><div class="mact"><button class="btn out" id="copyRef">Copy reference</button><button class="btn pri" id="mclose">Done</button></div>`);
 }
 async function priceCheck(){BK.busy=true;BK.err='';BK.note='';bkUI();
   try{const j=await api('/api/offer?id='+encodeURIComponent(BK.offer.id));const p=j.offer.total;
     BK.note=p>BK.price+.005?`<span class="warnline">The airline's price is now ${money(p,j.offer.currency)} (was ${money(BK.price,j.offer.currency)}).</span>`:`<span class="okline">✓ Price confirmed: ${money(p,j.offer.currency)} total.</span>`;BK.price=p}
   catch(e){BK.err=e.message+' Go back to results and search again if this keeps happening.'}
   BK.busy=false;if(BK.step===1)bkUI()}
-async function confirmBooking(){
+const setErr=t=>{const e=$('#cErr');if(e)e.textContent=t||''};
+const setStat=t=>{const e=$('#pstat');if(e)e.innerHTML=t||''};
+function payBtn(){const b=$('#confirm'),k=$('#bkBack');if(b){b.disabled=BK.busy;b.innerHTML=BK.busy?'<span class="spin"></span> Processing…':'Pay '+money(BK.price,BK.offer.currency)}if(k)k.disabled=BK.busy}
+async function mountCard(){
+  const box=$('#cardBox');if(!box)return;
+  box.innerHTML='<p style="margin:8px;font-size:14px"><span class="spin"></span> Loading secure card form…</p>';
+  for(let i=0;i<20&&!window.HaloCard;i++)await new Promise(r=>setTimeout(r,250));
+  if(!window.HaloCard){box.innerHTML='';setErr('The card form could not load. Refresh the page and try again.');return}
+  try{if(!BK.clientKey||Date.now()-BK.keyAt>45*60e3){const j=await api('/api/card-key',{});BK.clientKey=j.clientKey;BK.keyAt=Date.now()}}
+  catch(e){box.innerHTML='';setErr(e.message);return}
+  if(!$('#cardBox')||BK.step!==2)return;
+  box.innerHTML='';
+  BK.card=HaloCard.mount(box,BK.clientKey,{
+    onCard:c=>payWithCard(c&&c.id),
+    onError:e=>{BK.busy=false;payBtn();setStat('');setErr('Check your card details and try again.'+(e&&e.message?' ('+e.message+')':''))}
+  });
+}
+async function payWithCard(cardId){
+  if(!cardId){BK.busy=false;payBtn();setErr('The card could not be saved. Try again.');return}
+  setErr('');setStat('<span class="spin"></span> Confirming with your bank…');
+  let ses;
+  try{ses=await HaloCard.threeDS(BK.clientKey,cardId,BK.offer.id)}
+  catch(e){BK.busy=false;payBtn();setStat('');setErr('Your bank could not confirm this payment. Try again or use another card.');return}
+  if(!ses||ses.status!=='ready_for_payment'){BK.busy=false;payBtn();setStat('');setErr(ses&&ses.status==='failed'?'Your bank declined the check. Try again or use another card.':'The bank check was not completed. Try again.');return}
+  setStat('<span class="spin"></span> Booking with the airline…');
+  await placeOrder(ses.id);
+}
+function saveTrip(ref,kind,total,currency){const o=BK.offer;const T=store.get('trips2',[]);T.unshift({ref,kind,total,currency,route:o.slices.map(x=>x.f).join(' → ')+' → '+o.slices[o.slices.length-1].t,dates:o.slices.map(x=>fd(x.date)).join(', '),names:BK.pax.map(p=>p.given+' '+p.family).join(', ')});store.set('trips2',T)}
+async function placeOrder(sid){
   const o=BK.offer;
-  const save=(ref,kind,total,currency)=>{const T=store.get('trips2',[]);T.unshift({ref,kind,total,currency,route:o.slices.map(x=>x.f).join(' → ')+' → '+o.slices[o.slices.length-1].t,dates:o.slices.map(x=>fd(x.date)).join(', '),names:BK.pax.map(p=>p.given+' '+p.family).join(', ')});store.set('trips2',T)};
-  if(!API.live){BK.ref='HL'+Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');BK.kind='demo';save(BK.ref,'Demo',bkTotal(),o.currency);BK.step=3;bkUI();return}
-  BK.busy=true;BK.err='';bkUI();
   const ad=S.paxIds.filter(p=>p.type==='adult'),ch=S.paxIds.filter(p=>p.type!=='adult');
   const ids=BK.pax.map((p,k)=>(p.kind==='Adult'?ad[k]:ch[k-S.adults])||{});
-  try{const j=await api('/api/book',{offerId:o.id,expectedTotal:BK.price,email:BK.email,phone:BK.phone,passengers:BK.pax.map((p,k)=>({id:ids[k].id,title:p.title,gender:p.gender,given_name:p.given,family_name:p.family,born_on:p.dob}))});
-    BK.ref=j.ref;BK.kind=j.test?'test':'live';save(j.ref,j.test?'Test order':'Booked',j.total,j.currency);BK.busy=false;BK.step=3;bkUI()}
-  catch(e){BK.busy=false;BK.err=e.message;bkUI()}
+  try{const j=await api('/api/book',{offerId:o.id,expectedTotal:BK.price,threeDSecureSessionId:sid,email:BK.email,phone:BK.phone,passengers:BK.pax.map((p,k)=>({id:ids[k].id,title:p.title,gender:p.gender,given_name:p.given,family_name:p.family,born_on:p.dob}))});
+    BK.ref=j.ref;BK.kind=j.test?'test':'live';saveTrip(j.ref,j.test?'Test order':'Booked',j.total,j.currency);BK.busy=false;BK.step=3;bkUI()}
+  catch(e){BK.busy=false;payBtn();setStat('');setErr(e.message)}
+}
+function confirmBooking(){
+  if(!API.live){BK.ref='HL'+Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');BK.kind='demo';saveTrip(BK.ref,'Demo',bkTotal(),BK.offer.currency);BK.step=3;bkUI();return}
+  if(!BK.card){setErr('The card form is still loading.');return}
+  BK.busy=true;setErr('');payBtn();setStat('<span class="spin"></span> Checking card…');BK.card.submit();
 }
 
 /* ---------- events ---------- */
