@@ -663,7 +663,7 @@ ${extrasCost()?`<div class="sumrow"><span>Extras</span><span>${money(extrasCost(
 <p class="small">Demo booking: no payment is taken and no airline is contacted.</p>
 <p class="err" id="cErr"></p>
 <div class="mact"><button class="btn out" data-bk="1">Back</button><button class="btn amb" id="confirm">Confirm booking</button></div>`)}
-  if(BK.step===3)modal(`<h3 class="disp" id="mt">You're going ✈</h3><p style="color:var(--soft)">Booking reference</p><div class="ref" id="refv">${esc(BK.ref)}</div><p class="small" style="margin-top:12px">${BK.kind==='demo'?'Demo booking saved to Trips on this device.':BK.kind==='test'?'Duffel test order paid with a test card. Nothing was charged. Saved to Trips.':'Paid and confirmed with the airline. Saved to Trips on this device.'}</p><div class="mact"><button class="btn out" id="copyRef">Copy reference</button><button class="btn pri" id="mclose">Done</button></div>`);
+  if(BK.step===3)modal(`<h3 class="disp" id="mt">You're going ✈</h3><p style="color:var(--soft)">Booking reference</p><div class="ref" id="refv">${esc(BK.ref)}</div><p class="small" style="margin-top:12px">${BK.kind==='demo'?'Demo booking saved to Trips on this device.':BK.kind==='testbal'?'Duffel test order paid from your test balance. Nothing was charged. Saved to Trips.':BK.kind==='test'?'Duffel test order paid with a test card. Nothing was charged. Saved to Trips.':'Paid and confirmed with the airline. Saved to Trips on this device.'}</p><div class="mact"><button class="btn out" id="copyRef">Copy reference</button><button class="btn pri" id="mclose">Done</button></div>`);
 }
 async function priceCheck(){BK.busy=true;BK.err='';BK.note='';bkUI();
   try{const j=await api('/api/offer?id='+encodeURIComponent(BK.offer.id));const p=j.offer.total;
@@ -684,9 +684,12 @@ async function mountCard(){
   box.innerHTML='';
   BK.card=HaloCard.mount(box,BK.clientKey,{
     onCard:c=>payWithCard(c&&c.id),
-    onError:e=>{BK.busy=false;payBtn();setStat('');setErr('Check your card details and try again.'+(e&&e.message?' ('+e.message+')':''))}
+    onError:e=>{BK.busy=false;payBtn();setStat('');const m=(e&&e.message)||'';
+      if(/unavailable|access to it/i.test(m)){setErr('Card payments are not switched on for this Duffel account yet. Duffel support needs to enable them.');if(API.mode==='test')showBalanceBtn()}
+      else setErr('Check your card details and try again.'+(m?' ('+m+')':''))}
   });
 }
+function showBalanceBtn(){if($('#balBtn'))return;const m=$('.mact:last-of-type')||$('#confirm').parentElement;const b=document.createElement('button');b.className='btn out';b.id='balBtn';b.textContent='Test booking without card';m.insertBefore(b,m.firstChild);const n=document.createElement('p');n.className='small';n.textContent='Test mode only: books from your Duffel test balance so you can keep testing. Real customers always pay by card.';m.parentElement.insertBefore(n,m)}
 async function payWithCard(cardId){
   if(!cardId){BK.busy=false;payBtn();setErr('The card could not be saved. Try again.');return}
   setErr('');setStat('<span class="spin"></span> Confirming with your bank…');
@@ -703,7 +706,7 @@ async function placeOrder(sid){
   const ad=S.paxIds.filter(p=>p.type==='adult'),ch=S.paxIds.filter(p=>p.type!=='adult');
   const ids=BK.pax.map((p,k)=>(p.kind==='Adult'?ad[k]:ch[k-S.adults])||{});
   try{const j=await api('/api/book',{offerId:o.id,expectedTotal:BK.price,threeDSecureSessionId:sid,email:BK.email,phone:BK.phone,passengers:BK.pax.map((p,k)=>({id:ids[k].id,title:p.title,gender:p.gender,given_name:p.given,family_name:p.family,born_on:p.dob}))});
-    BK.ref=j.ref;BK.kind=j.test?'test':'live';saveTrip(j.ref,j.test?'Test order':'Booked',j.total,j.currency);BK.busy=false;BK.step=3;bkUI()}
+    BK.ref=j.ref;BK.kind=j.test?(j.paidBy==='card'?'test':'testbal'):'live';saveTrip(j.ref,j.test?'Test order':'Booked',j.total,j.currency);BK.busy=false;BK.step=3;bkUI()}
   catch(e){BK.busy=false;payBtn();setStat('');setErr(e.message)}
 }
 function confirmBooking(){
@@ -750,6 +753,7 @@ document.addEventListener('click',e=>{
   if(T.closest('#signOut')){store.set('user',null);acctUI();close();toast('Signed out');return}
   const bk=T.closest('[data-bk]');if(bk){BK.step=+bk.dataset.bk;BK.err='';bkUI();return}
   if(T.closest('#confirm')){confirmBooking();return}
+  if(T.closest('#balBtn')){if(BK.busy)return;BK.busy=true;payBtn();T.closest('#balBtn').disabled=true;setErr('');setStat('<span class="spin"></span> Booking with the airline…');placeOrder(null).then(()=>{const b=$('#balBtn');if(b)b.disabled=false});return}
   if(T.closest('#copyRef')){navigator.clipboard.writeText(BK.ref).then(()=>toast('Reference copied'),()=>toast('Copy not allowed here — it is '+BK.ref));return}
 });
 document.addEventListener('change',e=>{
