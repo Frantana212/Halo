@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halo — flight search</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+
+/* VOICE: calm, confident night-flight search
+   IDEA: an airport departures board under a night sky
+   PICTURE: a live globe that draws your route and lights up where your budget reaches
+   COLOUR and TYPE: midnight ground, amber accent, sky-blue support; Space Grotesk + Inter
+   LAYOUT: hero + globe, search console, results with insights, explore, alerts, app, footer */
+:root{color-scheme:dark;--bg:#070B14;--card:#0E1524;--card2:#0B1120;--line:#1E2A40;--line2:#3A4A6B;--ink:#E8EDF7;--soft:#B4BFD3;--mute:#8A97AE;--amber:#FFB547;--sky:#6FD3FF;--go:#4ADE80;--bad:#FF8A80}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
+.disp{font-family:'Space Grotesk',sans-serif;letter-spacing:-.02em}
+.mono{font-family:'JetBrains Mono',monospace}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-block:18px}
+.logo{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700}
+nav.top{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+nav.top a,nav.top button{padding:12px 13px;color:var(--soft);font-size:15px;background:none;border:0}
+nav.top .cta{background:var(--ink);color:var(--bg);border-radius:999px;padding:11px 20px;font-weight:600;margin-left:6px}
+@media(max-width:720px){nav.top .hide{display:none}}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:16px 48px}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr);gap:0}.globebox{max-width:400px;margin:0 auto;order:-1;width:100%}}
+.live{font-size:13px;color:var(--sky);margin:0 0 18px}
+h1{margin:0;font-size:clamp(42px,7vw,80px);line-height:.98;font-weight:700;letter-spacing:-.035em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--amber)}
+.lede{margin:22px 0 0;max-width:480px;font-size:18px;color:var(--soft)}
+.globebox{position:relative;aspect-ratio:1}
+.globebox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.chip{position:absolute;background:rgba(14,21,36,.88);border:1px solid var(--line);border-radius:14px;padding:10px 14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+@keyframes scan{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+.console{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--bg);border-radius:999px;padding:4px}
+.pill{min-height:40px;padding:8px 15px;border-radius:999px;border:1px solid transparent;background:none;color:var(--soft);font-size:14px;font-weight:500;white-space:nowrap}
+.pill[aria-pressed=true]{border-color:var(--amber);background:rgba(255,181,71,.12);color:var(--amber)}
+.legs{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.leg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr);gap:10px;align-items:stretch}
+@media(max-width:760px){.leg{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:10px 14px;position:relative}
+.box:focus-within{border-color:var(--line2)}
+.lab{display:block;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.apin{display:block;width:100%;background:none;border:0;padding:0;font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:600;line-height:1.25;text-transform:uppercase}
+.apin:focus{outline:none;text-transform:none}
+.sub{display:block;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od{display:flex;gap:10px;position:relative}.od .box{flex:1}.od .box+.swap+.box{padding-left:30px}
+.swap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--amber);display:grid;place-items:center;z-index:2;transition:transform .3s}
+.swap:hover{transform:translate(-50%,-50%) rotate(180deg)}
+.dates{display:flex;gap:10px}.dates .box{flex:1}
+.din{display:block;width:100%;background:none;border:0;padding:0;margin-top:2px;font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;color-scheme:dark;min-height:34px}
+.din:focus{outline:none}
+.dsub{font-size:13px;color:var(--sky)}
+.list-ap{position:absolute;left:-1px;right:-1px;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line2);border-radius:14px;margin:0;padding:6px;list-style:none;z-index:20;box-shadow:0 20px 50px rgba(0,0,0,.5);max-height:320px;overflow:auto;min-width:260px}
+.list-ap button{display:flex;width:100%;gap:12px;align-items:center;text-align:left;background:none;border:0;padding:10px;border-radius:10px;min-height:44px}
+.list-ap button.on,.list-ap button:hover{background:#13213A}
+.list-ap b{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--amber);width:36px;flex:none}
+.legx{display:flex;gap:8px;align-items:center}
+.ghost{background:none;border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--soft);font-size:14px;min-height:44px}
+.ghost:hover{border-color:var(--line2);color:var(--ink)}
+.bottom{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.pax{flex:1 1 300px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.stp{display:flex;align-items:center;gap:8px}
+.stp span{min-width:76px;font-size:15px}
+.stp button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:18px;line-height:1}
+.stp output{font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:600;width:20px;text-align:center}
+.go{flex:1 1 200px;border:0;border-radius:16px;background:var(--amber);color:var(--bg);font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;min-height:68px}
+.go:active{transform:scale(.98)}
+.err{color:var(--bad);font-size:14px;margin:10px 0 0;min-height:0}
+.recent{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;font-size:13px;color:var(--mute)}
+.recent button{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;color:var(--soft);min-height:36px}
+.scanning{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.track{margin-top:14px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}.track i{display:block;width:35%;height:100%;background:var(--amber);border-radius:4px;animation:scan 1.2s ease-in-out infinite}
+.res{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;animation:rise .4s ease both}
+@media(max-width:940px){.res{grid-template-columns:minmax(0,1fr)}}
+.list{display:flex;flex-direction:column;gap:12px}
+h2{margin:0;font-size:clamp(22px,3vw,26px);line-height:1.15}
+.small{font-size:13px;color:var(--mute);font-weight:400;font-family:Inter,sans-serif;letter-spacing:0}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.tab{flex:none;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-height:44px}
+.tab[aria-selected=true]{border-color:var(--amber)}
+.tab b{display:block;font-family:'Space Grotesk',sans-serif;font-size:16px}
+.tab span{font-size:12px;color:var(--mute)}
+.tab .ok{color:var(--go)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fchip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;color:var(--soft);min-height:36px}
+.fchip[aria-pressed=true]{border-color:var(--sky);color:var(--sky);background:rgba(111,211,255,.08)}
+.rng{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--soft);flex:1 1 220px}
+.rng input{flex:1;accent-color:#FFB547}
+.fl{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;transition:border-color .2s}
+.fl.picked{border-color:var(--go)}
+.al{width:44px;height:44px;border-radius:12px;background:var(--line);display:grid;place-items:center;font-size:13px;flex:none}
+.times{flex:1 1 250px;display:flex;align-items:center;gap:14px}
+.t{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:600;line-height:1.1;white-space:nowrap}
+.t sup{font-size:11px;color:var(--amber);margin-left:2px}
+.mid-line{flex:1;text-align:center;font-size:12px;color:var(--mute);white-space:nowrap}.mid-line hr{border:0;height:1px;background:var(--line2);margin:6px 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:12px;padding:5px 10px;border-radius:999px;background:#13213A;color:var(--soft);white-space:nowrap}.tag.hi{color:var(--sky)}.tag.warn{color:var(--amber)}
+.price{margin-left:auto;text-align:right}.price b{display:block;font-family:'Space Grotesk',sans-serif;font-size:24px;white-space:nowrap}.price span{font-size:12px;color:var(--mute)}
+.sel{padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px;border:0;min-height:44px;white-space:nowrap}
+.sel.on{background:var(--go)}
+.empty{background:var(--card);border:1px dashed var(--line2);border-radius:18px;padding:28px;text-align:center;color:var(--soft)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:150px;margin-top:14px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%;background:none;border:0;padding:0;min-width:0}
+.bar i{width:100%;border-radius:6px;background:var(--line);display:block}.bar.on i{background:var(--amber)}.bar.low i{background:var(--sky)}
+.bar em{font-style:normal;font-size:10px;color:var(--soft);white-space:nowrap}
+.bar span{font-size:11px;color:var(--mute);white-space:nowrap}
+.predict{border-radius:18px;padding:20px;color:var(--bg)}
+.predict button{margin-top:14px;padding:12px 18px;border-radius:12px;background:var(--bg);color:var(--ink);font-weight:600;border:0;min-height:44px}
+.basket{position:sticky;bottom:12px;z-index:5;margin-top:4px;background:var(--ink);color:var(--bg);border-radius:18px;padding:12px 12px 12px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.basket b{font-family:'Space Grotesk',sans-serif;font-size:22px}
+.basket button{background:var(--amber);color:var(--bg);border:0;border-radius:12px;padding:12px 20px;font-weight:700;min-height:44px}
+.sec{padding-top:88px}
+.sec h2.big2{font-size:clamp(30px,4.5vw,52px);line-height:1.05;max-width:760px;text-wrap:balance}
+.lead{color:var(--soft);font-size:17px;max-width:620px;margin:12px 0 0}
+.explore{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:32px;align-items:start}
+@media(max-width:860px){.explore{grid-template-columns:minmax(0,1fr)}}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px}
+.ctrl .box{flex:1 1 180px}
+.ctrl select,.fld input,.fld select{display:block;width:100%;background:none;border:0;padding:4px 0 0;font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;color-scheme:dark;min-height:32px}
+.ctrl select:focus{outline:none}
+.budget{font-family:'Space Grotesk',sans-serif;font-size:40px;font-weight:700;color:var(--amber);line-height:1}
+.dest{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:10px;margin-top:14px;max-height:520px;overflow:auto;padding-right:4px}
+.dest button{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-height:44px}
+.dest button:hover{border-color:var(--amber)}
+.dest b{display:block;font-family:'Space Grotesk',sans-serif;font-size:17px}
+.dest span{font-size:13px;color:var(--mute)}
+.dest i{font-style:normal;display:block;margin-top:6px;font-family:'Space Grotesk',sans-serif;font-size:18px;color:var(--amber)}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;margin-top:32px}
+.feat div{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px}
+.feat h3{margin:14px 0 8px;font-size:21px}.feat p{margin:0;font-size:15px;color:var(--soft)}
+.alerts{display:flex;flex-direction:column;gap:10px;margin-top:24px}
+.alr{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.alr .r{flex:1 1 220px}
+.alr b{font-family:'Space Grotesk',sans-serif;font-size:18px}
+.app{border:1px solid var(--line);border-radius:28px;padding:clamp(24px,5vw,48px);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;background:radial-gradient(600px 240px at 85% 0%,rgba(255,181,71,.14),transparent 70%),var(--card2)}
+.btn{padding:14px 22px;border-radius:14px;font-weight:600;display:inline-block;border:0;min-height:48px}
+.btn.pri{background:var(--ink);color:var(--bg)}.btn.amb{background:var(--amber);color:var(--bg)}.btn.out{border:1px solid var(--line2);background:none}
+footer{border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;padding-block:28px 44px;font-size:14px;color:var(--mute);margin-top:64px}
+footer nav{display:flex;flex-wrap:wrap;gap:4px 8px}
+footer button{background:none;border:0;color:var(--mute);padding:8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;transition:transform .3s;z-index:60;max-width:90vw;text-align:center}
+.toast.show{transform:translate(-50%,0)}
+.note{font-size:12px;color:var(--mute);margin:4px 0 0}
+.ov{position:fixed;inset:0;background:rgba(3,6,12,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;overflow:auto}
+.ov[hidden]{display:none}
+.modal{position:relative;width:min(560px,100%);background:var(--card);border:1px solid var(--line2);border-radius:22px;padding:26px;animation:rise .25s ease both}
+.modal h3{margin:0 40px 6px 0;font-size:24px}
+.x{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:12px;border:0;background:none;color:var(--soft);font-size:24px}
+.fld{display:block;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:10px}
+.fld input,.fld select{font-family:Inter,sans-serif;font-size:16px;font-weight:500}
+.fld input:focus{outline:none}.fld:focus-within{border-color:var(--amber)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+@media(max-width:480px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.opt{display:flex;gap:12px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;cursor:pointer}
+.opt input{width:20px;height:20px;accent-color:#FFB547;flex:none}
+.opt div{flex:1}.opt small{display:block;color:var(--mute);font-size:13px}
+.opt b{white-space:nowrap}
+.steps{display:flex;gap:6px;margin:10px 0 6px}.steps i{flex:1;height:4px;border-radius:4px;background:var(--line)}.steps i.on{background:var(--amber)}
+.sumrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.sumrow span:last-child{white-space:nowrap}
+.mact{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:20px}
+.ref{font-family:'JetBrains Mono',monospace;font-size:28px;color:var(--amber);letter-spacing:.08em}
+.trip{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px}
+
+.badge{font-size:12px;padding:6px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--soft);white-space:nowrap}
+.badge.live{border-color:var(--go);color:var(--go)}.badge.test{border-color:var(--sky);color:var(--sky)}
+.ages{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.ages label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--soft)}
+.ages select{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-height:36px;color-scheme:dark}
+.slcs{flex:1 1 360px;display:flex;flex-direction:column;gap:12px}
+.slc{display:flex;align-items:center;gap:14px}
+.slc .times{flex:1 1 auto}
+.carr{font-size:12px;color:var(--mute);margin-top:2px}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:10px;margin-left:auto}
+@media(max-width:560px){.side{flex-direction:row;align-items:center;width:100%;justify-content:space-between}.price{margin-left:0;text-align:left}}
+.err-box{background:var(--card);border:1px solid var(--bad);border-radius:18px;padding:22px;color:var(--soft)}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.paxcard{border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;margin-top:12px}
+.paxcard h4{margin:10px 0 0;font-size:15px}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.okline{color:var(--go);font-size:14px}.warnline{color:var(--amber);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header id="top">
+<a href="#top" class="logo disp"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="16" rx="13" ry="6" fill="none" stroke="#FFB547" stroke-width="2.2" transform="rotate(-24 16 16)"/><circle cx="16" cy="16" r="5" fill="#E8EDF7"/></svg>halo</a>
+<nav class="top" aria-label="Main"><span class="badge" id="mode">Demo fares</span><a href="#search" class="hide">Flights</a><a href="#explore" class="hide">Explore</a><a href="#alerts" class="hide">Alerts</a><button id="tripsBtn">Trips</button><button class="cta" id="acct">Sign in</button></nav>
+</header>
+
+<section class="hero">
+<div>
+<p class="live mono">● Every airline & agency, one search · true totals</p>
+<h1 class="disp">Every fare.<br><em>One search.</em><br>Zero noise.</h1>
+<p class="lede">Halo compares fares side by side, shows the true total up front, and tells you whether to book now or wait.</p>
+</div>
+<div class="globebox">
+<canvas id="g1" role="img" aria-label="Globe showing your current route"></canvas>
+<div class="chip" style="left:0;bottom:10%"><div class="mono" style="font-size:12px;color:var(--mute)" id="hRoute">LHR → JFK</div><div class="disp" style="font-size:20px;font-weight:600" id="hFrom">Search for fares</div></div>
+<div class="chip" style="right:0;top:8%;display:flex;align-items:center;gap:10px"><span class="dot" id="hDot" style="background:var(--line2)"></span><span style="font-size:14px" id="hVerdict">Ready when you are</span></div>
+</div>
+</section>
+
+<section id="search" aria-label="Search flights">
+<form class="console" id="console" novalidate>
+<div class="row">
+<div class="seg" role="group" aria-label="Trip type" data-k="trip"></div>
+<div class="seg" role="group" aria-label="Cabin" data-k="cabin"></div>
+</div>
+<div class="legs" id="legs"></div>
+<div class="bottom">
+<div class="box pax" role="group" aria-label="Travellers">
+<span class="lab" style="width:100%">Travellers</span>
+<div class="stp"><span>Adults</span><button type="button" data-pax="adults:-1" aria-label="Fewer adults">−</button><output id="oA">1</output><button type="button" data-pax="adults:1" aria-label="More adults">+</button></div>
+<div class="stp"><span>Children</span><button type="button" data-pax="children:-1" aria-label="Fewer children">−</button><output id="oC">0</output><button type="button" data-pax="children:1" aria-label="More children">+</button></div>
+<div class="ages" id="ages"></div>
+</div>
+<button class="go" type="submit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search flights</button>
+</div>
+<p class="err" id="err" role="alert"></p>
+<div class="recent" id="recent"></div>
+</form>
+</section>
+
+<section aria-live="polite" style="padding-top:28px" id="out"></section>
+
+<section id="explore" class="sec">
+<h2 class="disp big2">Not sure where? Set a budget and watch the world light up.</h2>
+<p class="lead">Estimated return fares from where you are. Tap a city to search real fares for it.</p>
+<div class="explore">
+<div>
+<div class="ctrl">
+<label class="box"><span class="lab">Flying from</span><select id="exFrom"></select></label>
+<label class="box"><span class="lab">When</span><select id="exMonth"></select></label>
+</div>
+<div class="box" style="margin-top:12px">
+<label for="exBudget" class="lab">Return budget, per person (estimate)</label>
+<div class="row" style="margin-top:6px"><span class="budget" id="exVal">£400</span><span class="small" id="exCount"></span></div>
+<input type="range" id="exBudget" min="60" max="1600" step="20" value="400" style="width:100%;accent-color:#FFB547;margin-top:10px;height:32px">
+</div>
+<div class="dest" id="exList"></div>
+</div>
+<div class="globebox" style="width:100%"><canvas id="g2" role="img" aria-label="Globe showing destinations within budget"></canvas></div>
+</div>
+</section>
+
+<section id="alerts" class="sec">
+<div class="row" style="align-items:flex-end"><div><h2 class="disp big2">Price alerts</h2>
+<p class="lead">Track any search from the results, then refresh here to see what moved.</p></div>
+<button class="ghost" id="alRefresh">Refresh prices</button></div>
+<div class="alerts" id="alertList"></div>
+</section>
+
+<section class="sec" id="why">
+<h2 class="disp big2">Built for the moment before you click book.</h2>
+<div class="feat">
+<div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg><h3 class="disp">True total, first</h3><p>Every traveller, cabin, tax and fee is folded into the price on the list, and re-checked with the airline before you pay.</p></div>
+<div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6FD3FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><h3 class="disp">Book-or-wait calls</h3><p>Compare the surrounding week in one tap and get a plain verdict on whether to move your dates.</p></div>
+<div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#E8EDF7" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><h3 class="disp">Explore by budget</h3><p>Pick a month and a number. The globe shows every city that fits, cheapest first.</p></div>
+<div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h10"/></svg><h3 class="disp">Multi-city, done right</h3><p>Up to five flights priced together as one itinerary, so the total is the real total.</p></div>
+</div>
+</section>
+
+<section id="app" style="padding-top:88px">
+<div class="app">
+<div style="flex:1 1 380px"><h2 class="disp" style="font-size:clamp(26px,3.2vw,40px)">Your next trip, cheaper. Probably.</h2><p style="margin:10px 0 0;font-size:17px;color:var(--soft)">The Halo app brings alerts and one-tap rebooking to your phone.</p></div>
+<div style="display:flex;flex-wrap:wrap;gap:12px"><button class="btn pri" data-info="app">Get the app</button><button class="btn out" data-info="waitlist">Join the waitlist</button></div>
+</div>
+</section>
+
+<footer><span>© 2026 Halo Travel</span><nav aria-label="Footer"><button data-info="about">About</button><button data-info="how">How prices work</button><button data-info="privacy">Privacy</button><button data-info="help">Help</button></nav></footer>
+</div>
+
+<div class="ov" id="ov" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><button class="x" id="mx" aria-label="Close">×</button><div id="mb"></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- built-in airports (more come from Duffel when live) ---------- */
+const AP=[['LHR','London','United Kingdom',51.47,-0.45],['MAN','Manchester','United Kingdom',53.35,-2.27],['EDI','Edinburgh','United Kingdom',55.95,-3.37],['DUB','Dublin','Ireland',53.42,-6.27],['CDG','Paris','France',49.01,2.55],['AMS','Amsterdam','Netherlands',52.31,4.76],['FRA','Frankfurt','Germany',50.03,8.56],['BER','Berlin','Germany',52.37,13.5],['ZRH','Zurich','Switzerland',47.46,8.55],['CPH','Copenhagen','Denmark',55.62,12.65],['KEF','Reykjavík','Iceland',63.98,-22.61],['MAD','Madrid','Spain',40.47,-3.56],['BCN','Barcelona','Spain',41.3,2.08],['LIS','Lisbon','Portugal',38.77,-9.13],['FCO','Rome','Italy',41.8,12.25],['ATH','Athens','Greece',37.94,23.94],['IST','Istanbul','Türkiye',41.26,28.74],['RAK','Marrakech','Morocco',31.61,-8.04],['CAI','Cairo','Egypt',30.12,31.41],['DXB','Dubai','UAE',25.25,55.36],['DOH','Doha','Qatar',25.27,51.61],['NBO','Nairobi','Kenya',-1.32,36.93],['CPT','Cape Town','South Africa',-33.97,18.6],['JFK','New York','United States',40.64,-73.78],['BOS','Boston','United States',42.36,-71.01],['ORD','Chicago','United States',41.98,-87.9],['MIA','Miami','United States',25.79,-80.29],['LAX','Los Angeles','United States',33.94,-118.41],['SFO','San Francisco','United States',37.62,-122.38],['YYZ','Toronto','Canada',43.68,-79.63],['YVR','Vancouver','Canada',49.19,-123.18],['MEX','Mexico City','Mexico',19.44,-99.07],['CUN','Cancún','Mexico',21.04,-86.87],['GRU','São Paulo','Brazil',-23.43,-46.47],['EZE','Buenos Aires','Argentina',-34.82,-58.54],['DEL','Delhi','India',28.56,77.1],['BOM','Mumbai','India',19.09,72.87],['BKK','Bangkok','Thailand',13.69,100.75],['SIN','Singapore','Singapore',1.36,103.99],['DPS','Bali','Indonesia',-8.75,115.17],['HKG','Hong Kong','Hong Kong',22.31,113.91],['HND','Tokyo','Japan',35.55,139.78],['ICN','Seoul','South Korea',37.46,126.44],['SYD','Sydney','Australia',-33.94,151.18],['AKL','Auckland','New Zealand',-37.01,174.79]];
+const APM={};AP.forEach(a=>APM[a[0]]={code:a[0],city:a[1],country:a[2],lat:a[3],lon:a[4]});
+const addPlace=p=>{if(!p||!p.code)return;const o=APM[p.code];if(o&&o.lat!=null&&p.lat==null)return;APM[p.code]={code:p.code,city:p.city||p.name||p.code,country:p.country||'',lat:p.lat??(o&&o.lat),lon:p.lon??(o&&o.lon)}};
+const known=c=>APM[c]&&APM[c].lat!=null;
+const city=c=>(APM[c]&&APM[c].city)||c;
+const AL={BA:'British Airways',VS:'Virgin Atlantic',AA:'American',DL:'Delta',UA:'United',AF:'Air France',KL:'KLM',LH:'Lufthansa',IB:'Iberia',TP:'TAP',EK:'Emirates',QR:'Qatar Airways',TK:'Turkish',SQ:'Singapore Airlines',CX:'Cathay Pacific',U2:'easyJet',FR:'Ryanair',VY:'Vueling'};
+const LOWCOST=['U2','FR','VY'],LONG=['BA','VS','AA','DL','UA','AF','KL','LH','EK','QR','TK','SQ','CX','IB','TP'],SHORT=['BA','U2','FR','AF','KL','LH','IB','TP','VY'];
+const HUBS=['AMS','CDG','FRA','IST','DXB','DOH','LIS','MAD','SIN','HKG','ORD','JFK','ZRH','LHR'];
+const CAB={Economy:1,Premium:1.65,Business:3.4,First:5.8};
+const MAXLEGS=5;
+const pickTo=(f,avoid)=>['CDG','AMS','BCN','JFK','DXB'].find(c=>c!==f&&c!==avoid);
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=(n,cur='GBP')=>{try{return new Intl.NumberFormat('en-GB',{style:'currency',currency:cur,maximumFractionDigits:0}).format(n)}catch(e){return cur+' '+Math.round(n)}};
+const gbp=n=>money(n,'GBP');
+const rad=d=>d*Math.PI/180;
+function distLL(A,B){const h=Math.sin(rad(B.lat-A.lat)/2)**2+Math.cos(rad(A.lat))*Math.cos(rad(B.lat))*Math.sin(rad(B.lon-A.lon)/2)**2;return 2*6371*Math.asin(Math.sqrt(h))}
+const dist=(a,b)=>known(a)&&known(b)?distLL(APM[a],APM[b]):3000;
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function rng(s){let a=hash(s);return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const now=new Date();const TODAY=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
+const dUTC=s=>new Date(s+'T00:00:00Z');
+const addD=(s,n)=>{const d=dUTC(s);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const ahead=s=>Math.round((dUTC(s)-dUTC(TODAY))/864e5);
+const fd=s=>dUTC(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+const wd=s=>dUTC(s).toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'});
+const dn=s=>dUTC(s).getUTCDate();
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const dur=m=>Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m';
+const store={get(k,d){try{const v=localStorage.getItem('halo.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('halo.'+k,JSON.stringify(v))}catch(e){}}};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2800)};
+
+/* ---------- server connection ---------- */
+const API={live:false,mode:'demo',booking:false};
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'The server could not complete that.');
+  return j;
+}
+async function connect(){
+  try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const r=await fetch('/api/status',{signal:c.signal});if(!r.ok)throw 0;const j=await r.json();if(j.live){API.live=true;API.mode=j.mode;API.booking=j.booking}}catch(e){}
+  const b=$('#mode');b.className='badge'+(API.live?(API.mode==='test'?' test':' live'):'');b.textContent=API.live?(API.mode==='test'?'Duffel test mode':'Live fares'):'Demo fares';
+}
+
+/* ---------- demo fare engine (used when no server is connected) ---------- */
+function baseFare(f,t,date){const d=dist(f,t);let p=d<2500?32+d*.075:110+d*.052;p*=[1.15,1,.9,.92,1,1.12,1.03][dUTC(date).getUTCDay()];const a=ahead(date);p*=a<7?1.45:a<21?1.2:a<60?1:.93;return p*(.9+rng(f+t+date)()*.2)}
+const cache={};
+function gen(f,t,date){
+  const key=f+t+date;if(cache[key])return cache[key];
+  const r=rng('x'+key),d=dist(f,t),out=[];
+  const hubs=HUBS.filter(h=>h!==f&&h!==t).map(h=>({h,x:dist(f,h)+dist(h,t)-d})).sort((a,b)=>a.x-b.x).slice(0,4).map(o=>o.h);
+  const n=6+Math.floor(r()*4),bf=baseFare(f,t,date);
+  for(let i=0;i<n;i++){
+    let s;if(d<1200)s=r()<.85?0:1;else if(d<13000)s=r()<.45?0:r()<.8?1:2;else s=r()<.7?1:2;
+    const via=s===0?[]:s===1?[hubs[Math.floor(r()*Math.min(3,hubs.length))]]:hubs.slice(0,2).sort((a,b)=>dist(f,a)-dist(f,b));
+    const pts=[f,...via,t];let fly=0;for(let j=0;j<pts.length-1;j++)fly+=dist(pts[j],pts[j+1])/820*60+28;
+    const m=Math.round((fly+s*(55+r()*180))/5)*5,dep=360+Math.floor(r()*200)*5;
+    const tz=known(t)&&known(f)?Math.round(APM[t].lon/15)-Math.round(APM[f].lon/15):0;
+    const abs=dep+m+tz*60,off=Math.floor(abs/1440),arr=((abs%1440)+1440)%1440;
+    const pool=d<2500?SHORT:LONG,al=pool[Math.floor(r()*pool.length)];
+    let p=bf*(s?.84**s:1)*(.88+r()*.3);if(LOWCOST.includes(al))p*=.75;
+    out.push({id:key+i,f,t,date,al,dep,arr,off,m,s,via,p,bag:!LOWCOST.includes(al),flex:r()<.3});
+  }
+  return cache[key]=out;
+}
+const paxW=()=>S.adults+S.childAges.length*.75;
+const demoMin=(f,t,date)=>Math.min(...gen(f,t,date).map(x=>x.p))*CAB[S.cabin]*paxW();
+function demoOffers(run){
+  const legs=run.map(l=>{const L=gen(l.f,l.t,l.date);const mp=Math.min(...L.map(x=>x.p)),mm=Math.min(...L.map(x=>x.m));return L.slice().sort((a,b)=>(a.p/mp+a.m/mm*.8+a.s*.15)-(b.p/mp+b.m/mm*.8+b.s*.15))});
+  const combos=[];for(let k=0;k<9;k++)combos.push(legs.map(L=>L[k%L.length]));
+  combos.push(legs.map(L=>L.reduce((a,b)=>b.p<a.p?b:a)),legs.map(L=>L.reduce((a,b)=>b.m<a.m?b:a)));
+  const seen=new Set(),out=[];
+  for(const c of combos){const id='demo_'+c.map(x=>x.id).join('_');if(seen.has(id))continue;seen.add(id);
+    const als=[...new Set(c.map(x=>x.al))];
+    out.push({id,total:Math.round(c.reduce((s,x)=>s+x.p,0)*CAB[S.cabin]*paxW()),currency:'GBP',owner:{code:als.length===1?als[0]:'',name:als.length===1?AL[als[0]]:'Multiple airlines'},
+      slices:c.map(x=>({f:x.f,t:x.t,date:x.date,dep:x.dep,arr:x.arr,off:x.off,m:x.m,s:x.s,via:x.via,carriers:[AL[x.al]],flights:[],bag:x.bag})),
+      bag:c.every(x=>x.bag),flex:c.every(x=>x.flex),refundable:false,demoBags:c.filter(x=>!x.bag).length})}
+  return out;
+}
+
+/* ---------- state ---------- */
+const S={trip:'return',cabin:'Economy',adults:1,childAges:[],legs:[{f:'LHR',t:'JFK',date:addD(TODAY,30)}],ret:addD(TODAY,41),sort:'best',flt:{stops:'any',max:0,al:[],time:[]},phase:'idle',run:[],offers:[],paxIds:[],days:null,flexBusy:false,error:'',stale:false};
+const paxN=()=>S.adults+S.childAges.length;
+const legList=()=>S.trip==='return'?[{...S.legs[0]},{f:S.legs[0].t,t:S.legs[0].f,date:S.ret}]:S.trip==='oneway'?[{...S.legs[0]}]:S.legs.map(l=>({f:l.f,t:l.t,date:l.date}));
+const searchBody=run=>({slices:run,adults:S.adults,children:S.childAges,cabin:S.cabin});
+
+/* ---------- console ---------- */
+const SEG={trip:[['return','Return'],['oneway','One way'],['multi','Multi-city']],cabin:[['Economy','Economy'],['Premium','Premium'],['Business','Business'],['First','First']]};
+function segs(){for(const k in SEG)$(`.seg[data-k=${k}]`).innerHTML=SEG[k].map(([v,l])=>`<button type="button" class="pill" data-v="${v}" aria-pressed="${S[k]===v}">${l}</button>`).join('')}
+function apBox(i,fld,label){const c=S.legs[i][fld],a=APM[c]||{city:c,country:''};return `<div class="box ap"><label class="lab" for="ap${i}${fld}">${label}</label><input class="apin" id="ap${i}${fld}" data-leg="${i}" data-f="${fld}" value="${esc(c)}" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list"><span class="sub">${esc(a.city)}${a.country?', '+esc(a.country):''}</span></div>`}
+function legsUI(){
+  const multi=S.trip==='multi',L=multi?S.legs:[S.legs[0]];
+  $('#legs').innerHTML=L.map((l,i)=>`<div class="leg">
+<div class="od">${apBox(i,'f',multi?`Flight ${i+1} · from`:'From')}<button type="button" class="swap" data-swap="${i}" aria-label="Swap origin and destination"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4l-4 4 4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>${apBox(i,'t','To')}</div>
+<div class="dates"><label class="box"><span class="lab">Depart</span><input type="date" class="din" data-date="${i}" value="${l.date}" min="${TODAY}"><span class="dsub">${wd(l.date)} · ${ahead(l.date)} days away</span></label>
+${S.trip==='return'?`<label class="box"><span class="lab">Return</span><input type="date" class="din" data-ret value="${S.ret}" min="${l.date}"><span class="dsub">${wd(S.ret)} · ${ahead(S.ret)-ahead(l.date)} nights</span></label>`:''}
+${multi&&S.legs.length>2?`<button type="button" class="ghost" data-rm="${i}" aria-label="Remove flight ${i+1}">✕</button>`:''}</div></div>`).join('')+
+  (multi&&S.legs.length<MAXLEGS?`<div><button type="button" class="ghost" id="addLeg">+ Add another flight</button></div>`:'');
+}
+function paxUI(){$('#oA').textContent=S.adults;$('#oC').textContent=S.childAges.length;
+  $('#ages').innerHTML=S.childAges.map((a,k)=>`<label>Child ${k+1} age <select data-age="${k}">${Array.from({length:16},(_,i)=>i+2).map(v=>`<option${v===a?' selected':''}>${v}</option>`).join('')}</select></label>`).join('')}
+function recentUI(){const R=store.get('recent2',[]);$('#recent').innerHTML=R.length?'<span>Recent:</span>'+R.map((r,i)=>`<button type="button" data-recent="${i}">${esc(r.label)}</button>`).join(''):''}
+function consoleUI(){segs();legsUI();paxUI();recentUI()}
+function markStale(){if(S.phase==='done'){S.stale=true;$('#err').textContent='Search again to update the results.'}}
+
+/* airport autocomplete */
+let acIn=null,acIdx=0,acReq=0;
+function localMatch(q){q=q.trim().toLowerCase();if(!q)return AP.slice(0,8).map(a=>APM[a[0]]);const sc=a=>a.code.toLowerCase()===q?0:a.code.toLowerCase().startsWith(q)?1:a.city.toLowerCase().startsWith(q)?2:(a.city+' '+a.country).toLowerCase().includes(q)?3:9;return Object.values(APM).map(a=>[sc(a),a]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,8).map(x=>x[1])}
+function acRender(inp,M,loading){const o=$('#aclist');if(o)o.remove();acIdx=0;
+  const ul=document.createElement('ul');ul.className='list-ap';ul.id='aclist';ul.setAttribute('role','listbox');
+  ul.innerHTML=(M.length?M.map((a,i)=>`<li role="option"><button type="button" tabindex="-1" class="${i?'':'on'}" data-pick-ap="${esc(a.code)}"><b>${esc(a.code)}</b><span>${esc(a.name&&a.type==='airport'?a.name:a.city)}${a.type==='city'?' · all airports':''}<br><small style="color:var(--mute)">${esc(a.country)}</small></span></button></li>`).join(''):'')+(loading?'<li style="padding:10px;color:var(--mute);font-size:13px"><span class="spin"></span> Searching all airports…</li>':M.length?'':'<li style="padding:12px;color:var(--mute)">No airports match</li>');
+  ul.addEventListener('mousedown',e=>e.preventDefault());inp.parentElement.appendChild(ul);inp.setAttribute('aria-expanded','true')}
+function acShow(inp){if(acIn&&acIn!==inp)acHide();acIn=inp;const q=inp.value.trim();const L=localMatch(q);const remote=API.live&&q.length>=2;acRender(inp,L,remote);
+  if(remote){const id=++acReq;clearTimeout(acShow.t);acShow.t=setTimeout(async()=>{try{const j=await api('/api/places?q='+encodeURIComponent(q));if(id!==acReq||acIn!==inp)return;j.places.forEach(p=>{if(p.lat!=null)addPlace(p)});const seen=new Set(),M=[];for(const p of [...j.places,...L]){if(!seen.has(p.code)){seen.add(p.code);M.push(p)}}acRender(inp,M.slice(0,10),false)}catch(e){if(id===acReq&&acIn===inp)acRender(inp,L,false)}},220)}}
+function acHide(){const u=$('#aclist');if(u)u.remove();if(acIn){acIn.setAttribute('aria-expanded','false');const l=S.legs[acIn.dataset.leg];if(l)acIn.value=l[acIn.dataset.f]}acIn=null}
+function acPick(code){if(!acIn)return;if(!APM[code])addPlace({code,city:code});const i=+acIn.dataset.leg,f=acIn.dataset.f;S.legs[i][f]=code;
+  if(S.trip==='multi'&&f==='t'&&S.legs[i+1])S.legs[i+1].f=code;
+  const nxt=f==='f'?`#ap${i}t`:null;acIn=null;legsUI();markStale();hero();if(nxt){const n=$(nxt);n.focus()}}
+
+/* ---------- search ---------- */
+function validate(run){
+  for(let i=0;i<run.length;i++){const l=run[i];
+    if(!/^[A-Z]{3}$/.test(l.f)||!/^[A-Z]{3}$/.test(l.t))return `Flight ${i+1}: choose airports from the list.`;
+    if(l.f===l.t)return `Flight ${i+1}: origin and destination are the same.`;
+    if(!l.date||l.date<TODAY)return `Flight ${i+1}: pick a date from today onwards.`;
+    if(i&&l.date<run[i-1].date)return S.trip==='return'?'Your return date is before your departure.':`Flight ${i+1} departs before flight ${i}.`;
+    if(ahead(l.date)>330)return 'Airlines only sell about 11 months ahead. Pick an earlier date.';}
+  return '';
+}
+async function search(){
+  const run=legList(),e=validate(run);$('#err').textContent=e;if(e)return;
+  S.run=run;S.offers=[];S.days=null;S.flt={stops:'any',max:0,al:[],time:[]};S.phase='searching';S.stale=false;S.error='';results();
+  const label=run.map(l=>l.f).join(' → ')+' → '+run[run.length-1].t+' · '+fd(run[0].date);
+  const R=store.get('recent2',[]).filter(r=>r.label!==label);R.unshift({label,trip:S.trip,cabin:S.cabin,adults:S.adults,childAges:S.childAges,legs:S.legs,ret:S.ret});store.set('recent2',R.slice(0,4));recentUI();
+  const id=search.id=(search.id||0)+1;
+  try{
+    if(API.live){const j=await api('/api/search',searchBody(run));if(id!==search.id)return;
+      Object.values(j.places||{}).forEach(addPlace);S.offers=j.offers;S.paxIds=j.passengers;
+      if(!S.offers.length)throw new Error('No airline returned fares for this search. Try other dates or airports.');}
+    else{await new Promise(r=>setTimeout(r,900));if(id!==search.id)return;S.offers=demoOffers(run);S.days=demoDays(run)}
+    S.phase='done';
+  }catch(err){if(id!==search.id)return;S.phase='error';S.error=err.message}
+  results();hero();$('#out').scrollIntoView({block:'start'});
+}
+function demoDays(run){return[-3,-2,-1,0,1,2,3].filter(k=>addD(run[0].date,k)>=TODAY).map(k=>({shift:k,date:addD(run[0].date,k),min:Math.round(run.reduce((s,l)=>s+demoMin(l.f,l.t,addD(l.date,k)),0)),currency:'GBP'}))}
+async function loadFlex(){
+  if(S.flexBusy)return;S.flexBusy=true;results();
+  try{const j=await api('/api/flex',searchBody(S.run));const cur=minOffer();S.days=[...j.days,{shift:0,date:S.run[0].date,min:cur.total,currency:cur.currency}].sort((a,b)=>a.shift-b.shift)}
+  catch(e){toast(e.message)}
+  S.flexBusy=false;results();hero();
+}
+const minOffer=()=>S.offers.reduce((a,b)=>b.total<a.total?b:a);
+const totM=o=>o.slices.reduce((s,x)=>s+x.m,0),maxS=o=>Math.max(...o.slices.map(x=>x.s));
+function filtered(){
+  let L=S.offers.slice();const F=S.flt;
+  if(F.stops==='0')L=L.filter(o=>maxS(o)===0);if(F.stops==='1')L=L.filter(o=>maxS(o)<=1);
+  if(F.max)L=L.filter(o=>o.total<=F.max);
+  if(F.al.length)L=L.filter(o=>F.al.includes(o.owner.name));
+  if(F.time.length)L=L.filter(o=>{const d=o.slices[0].dep;return F.time.includes(d<720?'am':d<1080?'pm':'eve')});
+  const mp=Math.min(...L.map(o=>o.total)),mm=Math.min(...L.map(totM));
+  if(S.sort==='cheap')L.sort((a,b)=>a.total-b.total);else if(S.sort==='fast')L.sort((a,b)=>totM(a)-totM(b));
+  else L.sort((a,b)=>(a.total/mp+totM(a)/mm*.8+maxS(a)*.15)-(b.total/mp+totM(b)/mm*.8+maxS(b)*.15));
+  return L;
+}
+function verdict(){
+  const a=ahead(S.run[0].date),cur=minOffer();
+  const D=(S.days||[]).filter(x=>x.min!=null);
+  if(D.length>1){const best=D.reduce((x,y)=>y.min<x.min?y:x),avg=D.reduce((s,x)=>s+x.min,0)/D.length,c=D.find(x=>x.shift===0)||{min:cur.total};
+    if(best.shift!==0&&c.min-best.min>=Math.max(15,c.min*.06))return{c:'var(--sky)',t:`Shift to ${fd(best.date)}`,b:`Moving your trip ${Math.abs(best.shift)} day${Math.abs(best.shift)>1?'s':''} ${best.shift<0?'earlier':'later'} saves about ${money(c.min-best.min,cur.currency)}.`,go:best.shift};
+    if(a<21)return{c:'var(--amber)',t:'Book now',b:'You are inside three weeks. Fares on most routes only climb from here.'};
+    if(c.min<=avg*.98)return{c:'var(--go)',t:'Good price — book now',b:`About ${money(avg-c.min,cur.currency)} under the average for the surrounding week.`};
+    return{c:'var(--amber)',t:'Fair price — track it',b:'Nothing much cheaper nearby and you have time. Track it and check back.'}}
+  if(a<21)return{c:'var(--amber)',t:'Book now',b:'You are inside three weeks. Fares on most routes only climb from here.'};
+  return{c:'var(--line2)',t:'Compare nearby dates',b:'Check the three days either side to see whether moving your trip saves money.',flex:true};
+}
+function sliceRow(sl){return `<div class="slc"><div class="times"><div><div class="t">${hm(sl.dep)}</div><div class="small">${esc(sl.f)} · ${fd(sl.date).replace(/^\S+ /,'')}</div></div>
+<div class="mid-line">${dur(sl.m)}<hr><span style="color:${sl.s?'var(--amber)':'var(--go)'}">${sl.s?sl.s+' stop'+(sl.s>1?'s':'')+' · '+esc(sl.via.join(', ')):'Direct'}</span></div>
+<div><div class="t">${hm(sl.arr)}${sl.off?`<sup>${sl.off>0?'+':''}${sl.off}</sup>`:''}</div><div class="small">${esc(sl.t)}</div></div></div></div><div class="carr">${esc(sl.carriers.join(' · '))}${sl.flights&&sl.flights.length?' · '+esc(sl.flights.join(', ')):''}</div>`}
+function results(){
+  const out=$('#out');
+  if(S.phase==='idle'){out.innerHTML='';return}
+  const routeTxt=S.run.map(l=>l.f).join(' → ')+' → '+S.run[S.run.length-1].t;
+  if(S.phase==='searching'){out.innerHTML=`<div class="scanning"><div class="mono" style="font-size:14px;color:var(--sky)">${API.live?'Asking airlines for live fares':'Comparing fares'} · ${esc(routeTxt)} · ${S.cabin} · ${paxN()} traveller${paxN()>1?'s':''}…</div><div class="track"><i></i></div>${API.live?'<p class="note" style="margin-top:12px">Live searches can take up to 20 seconds.</p>':''}</div>`;return}
+  if(S.phase==='error'){out.innerHTML=`<div class="err-box"><b style="color:var(--ink)">Search didn't work.</b><p style="margin:6px 0 14px">${esc(S.error)}</p><button class="ghost" id="retry">Try again</button></div>`;return}
+  const all=S.offers,L=filtered(),V=verdict(),cur=all[0].currency;
+  const prices=all.map(o=>o.total),minAll=Math.floor(Math.min(...prices)),maxAll=Math.ceil(Math.max(...prices));
+  const owners=[...new Set(all.map(o=>o.owner.name).filter(Boolean))].slice(0,10);
+  const D=S.days,DM=D&&D.filter(x=>x.min!=null),fmin=DM&&DM.length?Math.min(...DM.map(x=>x.min)):0,fmax=DM&&DM.length?Math.max(...DM.map(x=>x.min)):1;
+  const tracked=store.get('alerts2',[]).some(a=>a.key===trackKey());
+  out.innerHTML=`<div class="res"><div class="list">
+<div class="row"><h2 class="disp">${esc(city(S.run[0].f))} → ${esc(city(S.run[0].t))}${S.run.length>1?` <span class="small">${S.trip==='return'?'return':S.run.length+' flights'}</span>`:''} <span class="small">· ${paxN()} traveller${paxN()>1?'s':''} · ${S.cabin}</span></h2>
+<div class="seg" role="group" aria-label="Sort" data-k="sort">${[['best','Best'],['cheap','Cheapest'],['fast','Fastest']].map(([v,t])=>`<button type="button" class="pill" data-v="${v}" aria-pressed="${S.sort===v}">${t}</button>`).join('')}</div></div>
+<div class="filters">
+${[['any','Any stops'],['0','Direct'],['1','≤ 1 stop']].map(([v,t])=>`<button class="fchip" data-stops="${v}" aria-pressed="${S.flt.stops===v}">${t}</button>`).join('')}
+${[['am','Morning'],['pm','Afternoon'],['eve','Evening']].map(([v,t])=>`<button class="fchip" data-time="${v}" aria-pressed="${S.flt.time.includes(v)}">${t}</button>`).join('')}
+${owners.map(a=>`<button class="fchip" data-al="${esc(a)}" aria-pressed="${S.flt.al.includes(a)}">${esc(a)}</button>`).join('')}
+${maxAll>minAll?`<label class="rng"><span style="white-space:nowrap">Max <b id="mxv">${S.flt.max?money(S.flt.max,cur):'any'}</b></span><input type="range" id="maxp" min="${minAll}" max="${maxAll}" step="1" value="${S.flt.max||maxAll}" aria-label="Maximum price"></label>`:''}
+</div>
+<p class="small" style="margin:0">${L.length} of ${all.length} options</p>
+${L.length?L.slice(0,40).map(o=>`<article class="fl">
+<div class="al mono" title="${esc(o.owner.name)}">${esc(o.owner.code||'✈')}</div>
+<div class="slcs">${o.slices.map(sliceRow).join('')}
+<div class="tags"><span class="tag">${esc(o.owner.name)}</span>${o.bag?'<span class="tag hi">Checked bag included</span>':'<span class="tag warn">No checked bag</span>'}${o.flex?'<span class="tag hi">Changeable</span>':''}${o.refundable?'<span class="tag hi">Refundable</span>':''}</div></div>
+<div class="side"><div class="price"><b>${money(o.total,o.currency)}</b><span>${paxN()>1?'total · '+money(o.total/paxN(),o.currency)+' each':'total incl. taxes'}</span></div>
+<button class="sel" data-pick="${esc(o.id)}">Select</button></div></article>`).join(''):`<div class="empty">No flights match these filters.<br><button class="ghost" id="clr" style="margin-top:12px">Clear filters</button></div>`}
+<p class="note">${API.live?(API.mode==='test'?'Duffel test mode: sample airline content, nothing here is a real ticket.':'Live fares from airlines via Duffel. Prices include taxes and fees and are re-checked before you pay.'):'Demo fares, estimated from distance, day of week and how far ahead you book. Connect the Halo server for live fares.'}</p>
+</div>
+<aside style="display:flex;flex-direction:column;gap:12px">
+<div class="panel"><span class="lab">Flexible dates · cheapest trip per start day</span>
+${DM&&DM.length?`<div class="bars">${D.map(x=>x.min==null?`<div class="bar" aria-label="${fd(x.date)}, no fares"><em>—</em><i style="height:8%"></i><span>${wd(x.date)} ${dn(x.date)}</span></div>`:`<button class="bar${x.shift===0?' on':''}${x.min===fmin&&x.shift!==0?' low':''}" data-shift="${x.shift}" aria-label="${fd(x.date)}, from ${money(x.min,x.currency)}"><em>${money(x.min,x.currency)}</em><i style="height:${Math.round(35+65*(x.min-fmin*.9)/(fmax-fmin*.9||1))}%"></i><span>${wd(x.date)} ${dn(x.date)}</span></button>`).join('')}</div>
+<p style="margin:10px 0 0;font-size:14px;color:var(--soft)">Tap a day to move the whole trip and search again.</p>`
+:`<p style="font-size:14px;color:var(--soft);margin:10px 0">See the cheapest trip for each of the three days either side.</p><button class="ghost" id="flexBtn" ${S.flexBusy?'disabled':''}>${S.flexBusy?'<span class="spin"></span> Checking 6 dates…':'Check nearby dates'}</button>`}
+</div>
+<div class="predict" style="background:${V.c};${V.c==='var(--line2)'?'color:var(--ink)':''}"><div class="disp" style="font-size:20px;font-weight:700">${V.t}</div><p style="margin:6px 0 0;font-size:14px;line-height:1.5">${V.b}</p>
+${V.go!=null?`<button data-shift="${V.go}">Move trip and search</button>`:V.flex?'':`<button id="track" ${tracked?'disabled':''}>${tracked?'Tracking ✓':'Track this price'}</button>`}</div>
+${V.go!=null||V.flex?`<button class="ghost" id="track" ${tracked?'disabled':''}>${tracked?'Tracking ✓':'Track this price'}</button>`:''}
+</aside></div>`;
+}
+const trackKey=()=>[S.run.map(l=>l.f+l.t+l.date).join('|'),S.cabin,S.adults,S.childAges.join(',')].join('/');
+
+/* ---------- hero ---------- */
+function hero(){
+  const L=S.phase==='done'?S.run:legList();
+  $('#hRoute').textContent=L.map(x=>x.f).join(' → ')+' → '+L[L.length-1].t;
+  if(S.phase==='done'){const m=minOffer(),V=verdict();$('#hFrom').textContent='from '+money(m.total,m.currency);$('#hVerdict').textContent=V.t;$('#hDot').style.background=V.c}
+  else if(!API.live&&L[0].f!==L[0].t&&known(L[0].f)&&known(L[0].t)){$('#hFrom').textContent='est. '+gbp(Math.min(...gen(L[0].f,L[0].t,L[0].date).map(x=>x.p*CAB[S.cabin])))}
+  else $('#hFrom').textContent='Search for fares';
+  if(window.__g1)__g1.redraw();
+}
+
+/* ---------- globe ---------- */
+function Globe(cv,getData){
+  const ctx=cv.getContext('2d');let lon0=-30,lat0=25,drag=null,hold=0,vis=true,W=0,H=0;
+  const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const grid=[];for(let la=-84;la<=84;la+=6){const st=6/Math.max(.25,Math.cos(rad(la)));for(let lo=-180;lo<180;lo+=st)grid.push([la,lo])}
+  function proj(la,lo){const p=rad(la),l=rad(lo-lon0),p0=rad(lat0);const c=Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l);return[Math.cos(p)*Math.sin(l),Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l),c]}
+  function vec(la,lo){const p=rad(la),l=rad(lo);return[Math.cos(p)*Math.cos(l),Math.cos(p)*Math.sin(l),Math.sin(p)]}
+  function gc(a,b,n){const A=vec(a.lat,a.lon),B=vec(b.lat,b.lon);const w=Math.acos(Math.max(-1,Math.min(1,A[0]*B[0]+A[1]*B[1]+A[2]*B[2])))||1e-6;const o=[];for(let i=0;i<=n;i++){const t=i/n,s1=Math.sin((1-t)*w)/Math.sin(w),s2=Math.sin(t*w)/Math.sin(w);const v=[A[0]*s1+B[0]*s2,A[1]*s1+B[1]*s2,A[2]*s1+B[2]*s2];o.push([Math.asin(v[2])*180/Math.PI,Math.atan2(v[1],v[0])*180/Math.PI,Math.sin(t*Math.PI)])}return o}
+  function size(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+  function frame(t){
+    if(!W)size();if(!W)return;const D=getData(),R=Math.min(W,H)/2*.84,cx=W/2,cy=H/2;
+    if(!drag&&t>hold){if(D.focus){const tl=D.focus.lon,tt=Math.max(-40,Math.min(50,D.focus.lat));let dl=((tl-lon0+540)%360)-180;lon0+=dl*.03;lat0+=(tt-lat0)*.03}else lon0+=.04}
+    ctx.clearRect(0,0,W,H);
+    const g=ctx.createRadialGradient(cx-R*.3,cy-R*.35,R*.1,cx,cy,R);g.addColorStop(0,'#14203A');g.addColorStop(1,'#070B14');
+    ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#1E2A40';ctx.lineWidth=1;ctx.stroke();
+    for(const[la,lo]of grid){const[x,y,c]=proj(la,lo);if(c<=0)continue;ctx.fillStyle=`rgba(90,110,150,${.12+c*.4})`;ctx.fillRect(cx+x*R-.8,cy-y*R-.8,1.6,1.6)}
+    for(const a of AP){const[x,y,c]=proj(a[3],a[4]);if(c<=0)continue;const hi=D.hi&&D.hi.has(a[0]);ctx.beginPath();ctx.arc(cx+x*R,cy-y*R,hi?3.2:1.8,0,7);ctx.fillStyle=hi?'#FFB547':`rgba(232,237,247,${.25+c*.4})`;ctx.fill()}
+    (D.arcs||[]).forEach((ab,k)=>{const P=gc(ab[0],ab[1],64),cols=['#FFB547','#6FD3FF','#E8EDF7','#4ADE80','#FF8A80'];const col=D.mono?'rgba(255,181,71,.55)':cols[k%5];
+      const prog=red?1:Math.min(1,((t/2600+k*.35)%1.5));const n=Math.floor(P.length*prog);const lift=1+Math.min(.25,distLL(ab[0],ab[1])/40000);
+      ctx.beginPath();let pen=false,last=null;for(let i=0;i<n;i++){const[la,lo,h]=P[i];const[x,y,c]=proj(la,lo);const e=1+(lift-1)*h;if(c<=-.05){pen=false;continue}const X=cx+x*R*e,Y=cy-y*R*e;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true;last=[X,Y]}
+      ctx.strokeStyle=col;ctx.lineWidth=D.mono?1.2:2.2;ctx.lineCap='round';ctx.stroke();if(last&&prog<1&&!D.mono){ctx.beginPath();ctx.arc(last[0],last[1],3.5,0,7);ctx.fillStyle=col;ctx.fill()}});
+    ctx.font='600 11px JetBrains Mono, monospace';ctx.textAlign='center';
+    (D.labels||[]).forEach(a=>{const[x,y,c]=proj(a.lat,a.lon);if(c<=.05)return;const X=cx+x*R,Y=cy-y*R;ctx.beginPath();ctx.arc(X,Y,4.5,0,7);ctx.fillStyle='#FFB547';ctx.fill();ctx.fillStyle='rgba(7,11,20,.8)';ctx.fillRect(X-17,Y-24,34,15);ctx.fillStyle='#E8EDF7';ctx.fillText(a.code,X,Y-13)});
+  }
+  function loop(t){if(vis)frame(t);if(!red)requestAnimationFrame(loop)}
+  cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+  cv.addEventListener('pointermove',e=>{if(!drag)return;lon0-=(e.clientX-drag[0])*.35;lat0=Math.max(-70,Math.min(70,lat0+(e.clientY-drag[1])*.35));drag=[e.clientX,e.clientY];if(red)frame(0)});
+  const up=()=>{drag=null;hold=performance.now()+4000;cv.style.cursor='grab'};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  new ResizeObserver(()=>{size();frame(performance.now())}).observe(cv);
+  new IntersectionObserver(es=>{vis=es[0].isIntersecting}).observe(cv);
+  requestAnimationFrame(loop);
+  return{redraw:()=>frame(performance.now())};
+}
+window.__g1=Globe($('#g1'),()=>{const L=(S.phase==='done'?S.run:legList()).filter(l=>l.f!==l.t&&known(l.f)&&known(l.t));if(!L.length)return{};const codes=[...new Set(L.flatMap(l=>[l.f,l.t]))];const a=APM[L[0].f],b=APM[L[0].t];return{arcs:L.map(l=>[APM[l.f],APM[l.t]]),labels:codes.map(c=>APM[c]),focus:{lat:(a.lat+b.lat)/2,lon:a.lon+(((b.lon-a.lon+540)%360)-180)/2}}});
+
+/* ---------- explore (estimates) ---------- */
+const EX={from:'LHR',month:'',budget:400,res:[]};
+function exInit(){
+  $('#exFrom').innerHTML=AP.map(a=>`<option value="${a[0]}">${esc(a[1])} (${a[0]})</option>`).join('');
+  const ms=[];for(let k=0;k<6;k++){const d=new Date(Date.UTC(now.getFullYear(),now.getMonth()+k,1));ms.push([d.toISOString().slice(0,7),d.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})])}
+  $('#exMonth').innerHTML=ms.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');EX.month=ms[1][0];$('#exMonth').value=EX.month;
+}
+function exDate(){let d=EX.month+'-15';if(d<addD(TODAY,7))d=addD(TODAY,14);return d}
+function exCalc(){const d=exDate(),r=addD(d,7);EX.res=AP.filter(a=>a[0]!==EX.from).map(a=>({c:a[0],p:Math.round(Math.min(...gen(EX.from,a[0],d).map(x=>x.p))+Math.min(...gen(a[0],EX.from,r).map(x=>x.p)))})).sort((a,b)=>a.p-b.p)}
+function exUI(){
+  if(window.__g2)__g2.redraw();
+  $('#exFrom').value=EX.from;$('#exVal').textContent=gbp(EX.budget);
+  const ok=EX.res.filter(x=>x.p<=EX.budget);$('#exCount').textContent=ok.length+' destination'+(ok.length===1?'':'s');
+  $('#exList').innerHTML=ok.length?ok.map(x=>{const a=APM[x.c];return `<button data-ex="${x.c}"><b>${esc(a.city)}</b><span>${esc(a.country)} · ${Math.round(dist(EX.from,x.c)).toLocaleString('en-GB')} km</span><i>~${gbp(x.p)} return</i></button>`}).join(''):`<div class="empty" style="grid-column:1/-1">Nothing within ${gbp(EX.budget)} yet. Cheapest is ${esc(APM[EX.res[0].c].city)} at about ${gbp(EX.res[0].p)}.</div>`;
+}
+window.__g2=Globe($('#g2'),()=>{const ok=EX.res.filter(x=>x.p<=EX.budget),o=APM[EX.from];return{hi:new Set(ok.map(x=>x.c)),arcs:ok.slice(0,14).map(x=>[o,APM[x.c]]),mono:true,labels:[o],focus:{lat:o.lat,lon:o.lon}}});
+
+/* ---------- alerts ---------- */
+function alertsUI(){
+  const A=store.get('alerts2',[]),el=$('#alertList');$('#alRefresh').hidden=!A.length;
+  if(!A.length){el.innerHTML='<div class="empty">No alerts yet. Search a route and tap “Track this price”.</div>';return}
+  el.innerHTML=A.map((a,k)=>{const past=a.slices[0].date<TODAY;const cur=a.last;const diff=cur==null?0:cur-a.price;const n=a.adults+a.childAges.length;
+  return `<div class="alr"><div class="r"><b>${esc(a.label)}</b><br><span class="small">${esc(a.cabin)} · ${n} traveller${n>1?'s':''} · tracked at ${money(a.price,a.currency)} on ${fd(a.at)}</span></div>
+<div style="text-align:right"><b>${past?'Departed':cur==null?'—':money(cur,a.currency)}</b><br><span class="small" style="color:${diff<0?'var(--go)':diff>0?'var(--amber)':'var(--mute)'}">${past?'':cur==null?'Tap Refresh prices':diff<0?'▼ '+money(-diff,a.currency)+' cheaper':diff>0?'▲ '+money(diff,a.currency)+' higher':'No change'}${a.lastAt&&!past?' · '+fd(a.lastAt):''}</span></div>
+${past?'':`<button class="ghost" data-alsearch="${k}">Search</button>`}<button class="ghost" data-aldel="${k}" aria-label="Delete alert">Remove</button></div>`}).join('');
+}
+async function refreshAlerts(){
+  const A=store.get('alerts2',[]),btn=$('#alRefresh');btn.disabled=true;btn.innerHTML='<span class="spin"></span> Checking…';
+  let n=0;for(const a of A){if(a.slices[0].date<TODAY||n>=5)continue;n++;
+    try{let p;if(API.live&&!a.demo){const j=await api('/api/search',{slices:a.slices,adults:a.adults,children:a.childAges,cabin:a.cabin});p=Math.min(...j.offers.map(o=>o.total))}
+      else{const w=a.adults+a.childAges.length*.75;p=Math.round(a.slices.reduce((s,l)=>s+Math.min(...gen(l.f,l.t,l.date).map(x=>x.p)),0)*CAB[a.cabin]*w)}
+      if(isFinite(p)){a.last=p;a.lastAt=TODAY}}catch(e){}}
+  store.set('alerts2',A);alertsUI();btn.disabled=false;btn.textContent='Refresh prices';toast(n?'Prices refreshed':'Nothing to refresh');
+}
+
+/* ---------- account & modals ---------- */
+let lastFocus=null;
+function modal(html){if($('#ov').hidden)lastFocus=document.activeElement;$('#mb').innerHTML=html;$('#ov').hidden=false;const f=$('#mb').querySelector('input,select,button')||$('#mx');setTimeout(()=>f.focus(),30)}
+function close(){$('#ov').hidden=true;$('#mb').innerHTML='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+function acctUI(){const u=store.get('user',null);$('#acct').textContent=u?'Hi, '+u.name.split(' ')[0]:'Sign in'}
+function signIn(){modal(`<h3 class="disp" id="mt">Sign in to Halo</h3><p class="small">Keeps your name and contact details on this device to fill in bookings faster.</p>
+<form id="fSign"><label class="fld"><span class="lab">Full name</span><input name="fullname" required autocomplete="name"></label><label class="fld"><span class="lab">Email</span><input name="email" type="email" required autocomplete="email"></label><label class="fld"><span class="lab">Mobile, with country code</span><input name="phone" type="tel" placeholder="+44 7700 900123" autocomplete="tel"></label>
+<p class="err" id="sErr"></p><div class="mact"><button type="submit" class="btn amb">Continue</button></div></form>`)}
+function account(){const u=store.get('user',null);modal(`<h3 class="disp" id="mt">${esc(u.name)}</h3><p class="small">${esc(u.email)}${u.phone?' · '+esc(u.phone):''}</p>${tripsHTML()}<div class="mact"><button class="btn out" id="signOut">Sign out</button><button class="btn pri" id="mclose">Done</button></div>`)}
+function tripsHTML(){const T=store.get('trips2',[]);return '<h4 style="margin:18px 0 0" class="disp">Your trips</h4>'+(T.length?T.map(t=>`<div class="trip"><div class="row"><b class="mono" style="color:var(--amber)">${esc(t.ref)}</b><b>${money(t.total,t.currency)}</b></div><div style="font-size:14px">${esc(t.route)}</div><div class="small">${esc(t.dates)} · ${esc(t.names)}${t.kind?' · '+esc(t.kind):''}</div></div>`).join(''):'<p class="small">No trips booked yet.</p>')}
+const INFO={app:['Halo for iPhone & Android','The app is in private beta. Join the waitlist and we will email you an invite as soon as there is space.'],waitlist:['Join the waitlist','We will email you an invite as the app opens up.'],about:['About Halo','Halo is a flight search that puts the true total first, compares the week around your date, and tells you plainly whether to book now or wait.'],how:['How prices work','With the Halo server connected, fares come live from airlines through Duffel and include all taxes and fees. The price is re-checked with the airline right before you book. Without the server, Halo shows demo estimates based on distance, day of the week and how far ahead you book. Explore always uses estimates; tap a city to get real fares.'],privacy:['Privacy','Your name, contact details, alerts, trips and recent searches are stored in this browser. Passenger details are sent to the airline only when you confirm a booking.'],help:['Help','Type a city or airport in From and To, pick dates, and search. Select a flight to book it. Check nearby dates to see whether moving your trip saves money. Track a price, then use Refresh prices in Price alerts to see what changed.']};
+function info(k){const[t,b]=INFO[k];const wl=k==='app'||k==='waitlist';modal(`<h3 class="disp" id="mt">${t}</h3><p style="color:var(--soft)">${b}</p>${wl?`<form id="fWait"><label class="fld"><span class="lab">Email</span><input type="email" name="email" required autocomplete="email" value="${esc((store.get('user',null)||{}).email||'')}"></label><p class="err" id="wErr"></p><div class="mact"><button class="btn amb" type="submit">Join waitlist</button></div></form>`:'<div class="mact"><button class="btn pri" id="mclose">Close</button></div>'}`)}
+
+/* ---------- booking ---------- */
+const BK={};
+function travellers(){return[...Array.from({length:S.adults},()=>({kind:'Adult'})),...S.childAges.map(a=>({kind:'Child',age:a}))]}
+function book(id){
+  const o=S.offers.find(x=>x.id===id);if(!o)return;const u=store.get('user',null);
+  const T=travellers();const n=(u&&u.name||'').trim().split(/\s+/);
+  Object.assign(BK,{offer:o,step:0,price:o.total,note:'',busy:false,err:'',bag:false,seat:false,flexT:false,email:u?u.email:'',phone:u&&u.phone||'',
+    pax:T.map((t,k)=>({...t,title:'',given:k===0&&u?(n.slice(0,-1).join(' ')||n[0]):'',family:k===0&&u&&n.length>1?n[n.length-1]:'',dob:'',gender:''}))});
+  bkUI();
+}
+function extrasCost(){if(API.live)return 0;const o=BK.offer,n=paxN();return(BK.bag?(o.demoBags||0)*n*35:0)+(BK.seat?o.slices.length*n*29:0)+(BK.flexT?n*45:0)}
+const bkTotal=()=>BK.price+extrasCost();
+function steps(){return `<div class="steps">${[0,1,2].map(k=>`<i class="${k<=BK.step?'on':''}"></i>`).join('')}</div>`}
+function summary(){const o=BK.offer;return o.slices.map(s=>`<div class="sumrow"><span>${esc(s.f)} → ${esc(s.t)} · ${fd(s.date)} ${hm(s.dep)} · ${esc(s.carriers.join(', '))}</span></div>`).join('')}
+function bkUI(){
+  const o=BK.offer,n=paxN();
+  if(BK.step===0)modal(`<h3 class="disp" id="mt">Who's flying?</h3>${steps()}<p class="small">Names exactly as on each passport.</p><form id="fBk">
+${BK.pax.map((p,k)=>`<div class="paxcard"><h4 class="disp">${p.kind} ${p.kind==='Adult'?k+1:k-S.adults+1}${p.age?` · age ${p.age}`:''}</h4>
+<div class="grid3"><label class="fld"><span class="lab">Title</span><select name="title${k}" required><option value="">Choose</option>${['mr','ms','mrs','miss','dr'].map(t=>`<option value="${t}"${p.title===t?' selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select></label>
+<label class="fld"><span class="lab">Gender (as on passport)</span><select name="gender${k}" required><option value="">Choose</option><option value="f"${p.gender==='f'?' selected':''}>Female</option><option value="m"${p.gender==='m'?' selected':''}>Male</option></select></label></div>
+<div class="grid2"><label class="fld"><span class="lab">Given names</span><input name="given${k}" required value="${esc(p.given)}" autocomplete="${k?'off':'given-name'}"></label><label class="fld"><span class="lab">Family name</span><input name="family${k}" required value="${esc(p.family)}" autocomplete="${k?'off':'family-name'}"></label></div>
+<label class="fld"><span class="lab">Date of birth</span><input type="date" name="dob${k}" required value="${p.dob}" max="${TODAY}"></label></div>`).join('')}
+<div class="grid2"><label class="fld"><span class="lab">Email for tickets</span><input type="email" name="email" required value="${esc(BK.email)}" autocomplete="email"></label><label class="fld"><span class="lab">Mobile with country code</span><input type="tel" name="phone" required value="${esc(BK.phone)}" placeholder="+44 7700 900123" autocomplete="tel"></label></div>
+<p class="err" id="bErr"></p><div class="mact"><button class="btn amb" type="submit">Next</button></div></form>`);
+  if(BK.step===1){
+    if(API.live)modal(`<h3 class="disp" id="mt">Checking the price with the airline</h3>${steps()}${summary()}
+<p id="pc" style="margin:16px 0 0">${BK.busy?'<span class="spin"></span> Confirming the latest fare…':BK.err?`<span class="warnline">${esc(BK.err)}</span>`:BK.note}</p>
+<div class="mact"><button class="btn out" data-bk="0">Back</button><button class="btn amb" data-bk="2" ${BK.busy||BK.err?'disabled':''}>Review</button></div>`);
+    else{const nb=o.demoBags||0;modal(`<h3 class="disp" id="mt">Make it yours</h3>${steps()}
+${nb?`<label class="opt"><input type="checkbox" data-x="bag" ${BK.bag?'checked':''}><div>Checked bag, 23 kg<small>${nb} of your flights have no checked bag</small></div><b>${gbp(nb*n*35)}</b></label>`:'<p class="small">Every flight already includes a checked bag.</p>'}
+<label class="opt"><input type="checkbox" data-x="seat" ${BK.seat?'checked':''}><div>Extra-legroom seats<small>Every flight, every traveller</small></div><b>${gbp(o.slices.length*n*29)}</b></label>
+<label class="opt"><input type="checkbox" data-x="flexT" ${BK.flexT?'checked':''}><div>Flexible ticket<small>Change dates once with no airline fee</small></div><b>${gbp(n*45)}</b></label>
+<div class="sumrow" style="margin-top:14px;border:0"><span>Total so far</span><b id="bkT">${gbp(bkTotal())}</b></div>
+<div class="mact"><button class="btn out" data-bk="0">Back</button><button class="btn amb" data-bk="2">Review</button></div>`)}}
+  if(BK.step===2){const can=!API.live||API.booking;modal(`<h3 class="disp" id="mt">Review & confirm</h3>${steps()}${summary()}
+<div class="sumrow"><span>Fare · ${n} traveller${n>1?'s':''} · ${S.cabin}</span><span>${money(BK.price,o.currency)}</span></div>
+${extrasCost()?`<div class="sumrow"><span>Extras</span><span>${money(extrasCost(),o.currency)}</span></div>`:''}
+<div class="sumrow" style="border:0"><b>Total</b><b style="font-size:22px;color:var(--amber)">${money(bkTotal(),o.currency)}</b></div>
+<p class="small">${BK.pax.map(p=>esc(p.given+' '+p.family)).join(', ')} · tickets to ${esc(BK.email)}</p>
+<p class="small">${!API.live?'Demo booking: no payment is taken and no airline is contacted.':API.mode==='test'?'Duffel test mode: creates a test order, nothing is charged.':API.booking?'Your card will be charged and tickets issued by the airline.':'Booking is switched off until payments are set up. Your details have not been sent.'}</p>
+<p class="err" id="cErr">${esc(BK.err)}</p>
+<div class="mact"><button class="btn out" data-bk="${API.live?0:1}">Back</button><button class="btn amb" id="confirm" ${!can||BK.busy?'disabled':''}>${BK.busy?'<span class="spin"></span> Booking…':'Confirm booking'}</button></div>`)}
+  if(BK.step===3)modal(`<h3 class="disp" id="mt">You're going ✈</h3><p style="color:var(--soft)">Booking reference</p><div class="ref" id="refv">${esc(BK.ref)}</div><p class="small" style="margin-top:12px">${BK.kind==='demo'?'Demo booking saved to Trips on this device.':BK.kind==='test'?'Duffel test order created. Saved to Trips.':'Confirmed with the airline. Saved to Trips on this device.'}</p><div class="mact"><button class="btn out" id="copyRef">Copy reference</button><button class="btn pri" id="mclose">Done</button></div>`);
+}
+async function priceCheck(){BK.busy=true;BK.err='';BK.note='';bkUI();
+  try{const j=await api('/api/offer?id='+encodeURIComponent(BK.offer.id));const p=j.offer.total;
+    BK.note=p>BK.price+.005?`<span class="warnline">The airline's price is now ${money(p,j.offer.currency)} (was ${money(BK.price,j.offer.currency)}).</span>`:`<span class="okline">✓ Price confirmed: ${money(p,j.offer.currency)} total.</span>`;BK.price=p}
+  catch(e){BK.err=e.message+' Go back to results and search again if this keeps happening.'}
+  BK.busy=false;if(BK.step===1)bkUI()}
+async function confirmBooking(){
+  const o=BK.offer;
+  const save=(ref,kind,total,currency)=>{const T=store.get('trips2',[]);T.unshift({ref,kind,total,currency,route:o.slices.map(x=>x.f).join(' → ')+' → '+o.slices[o.slices.length-1].t,dates:o.slices.map(x=>fd(x.date)).join(', '),names:BK.pax.map(p=>p.given+' '+p.family).join(', ')});store.set('trips2',T)};
+  if(!API.live){BK.ref='HL'+Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');BK.kind='demo';save(BK.ref,'Demo',bkTotal(),o.currency);BK.step=3;bkUI();return}
+  BK.busy=true;BK.err='';bkUI();
+  const ad=S.paxIds.filter(p=>p.type==='adult'),ch=S.paxIds.filter(p=>p.type!=='adult');
+  const ids=BK.pax.map((p,k)=>(p.kind==='Adult'?ad[k]:ch[k-S.adults])||{});
+  try{const j=await api('/api/book',{offerId:o.id,expectedTotal:BK.price,email:BK.email,phone:BK.phone,passengers:BK.pax.map((p,k)=>({id:ids[k].id,title:p.title,gender:p.gender,given_name:p.given,family_name:p.family,born_on:p.dob}))});
+    BK.ref=j.ref;BK.kind=j.test?'test':'live';save(j.ref,j.test?'Test order':'Booked',j.total,j.currency);BK.busy=false;BK.step=3;bkUI()}
+  catch(e){BK.busy=false;BK.err=e.message;bkUI()}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const T=e.target;
+  const pill=T.closest('.seg .pill');
+  if(pill){const k=pill.parentElement.dataset.k,v=pill.dataset.v;
+    if(k==='trip'){S.trip=v;if(v==='multi'&&S.legs.length<2)S.legs.push({f:S.legs[0].t,t:pickTo(S.legs[0].t,S.legs[0].f),date:addD(S.legs[0].date,5)});consoleUI();hero();markStale();return}
+    S[k]=v;segs();if(k==='sort')results();else markStale();return}
+  const sw=T.closest('[data-swap]');if(sw){const l=S.legs[+sw.dataset.swap];[l.f,l.t]=[l.t,l.f];legsUI();hero();markStale();return}
+  if(T.closest('#addLeg')){const p=S.legs[S.legs.length-1];S.legs.push({f:p.t,t:p.f!==p.t?p.f:pickTo(p.t),date:addD(p.date,4)});legsUI();markStale();return}
+  const rm=T.closest('[data-rm]');if(rm){S.legs.splice(+rm.dataset.rm,1);legsUI();markStale();return}
+  const px=T.closest('[data-pax]');if(px){const[k,d]=px.dataset.pax.split(':');const dd=+d;
+    if(k==='adults'){const v=S.adults+dd;if(v<1)return toast('At least one adult must travel');if(v+S.childAges.length>9)return toast('Up to 9 travellers per booking');S.adults=v}
+    else{if(dd<0){if(!S.childAges.length)return;S.childAges.pop()}else{if(paxN()>=9)return toast('Up to 9 travellers per booking');S.childAges.push(8)}}
+    paxUI();markStale();return}
+  const ap=T.closest('[data-pick-ap]');if(ap){acPick(ap.dataset.pickAp);return}
+  const rc=T.closest('[data-recent]');if(rc){const r=store.get('recent2',[])[+rc.dataset.recent];Object.assign(S,{trip:r.trip,cabin:r.cabin,adults:r.adults,childAges:r.childAges||[],legs:r.legs.map(l=>({...l,date:l.date<TODAY?addD(TODAY,14):l.date})),ret:r.ret<TODAY?addD(TODAY,21):r.ret});consoleUI();search();return}
+  if(T.closest('#retry')){search();return}
+  const pk=T.closest('[data-pick]');if(pk){book(pk.dataset.pick);return}
+  const st=T.closest('[data-stops]');if(st){S.flt.stops=st.dataset.stops;results();return}
+  const tm=T.closest('[data-time]');if(tm){const v=tm.dataset.time,a=S.flt.time;a.includes(v)?a.splice(a.indexOf(v),1):a.push(v);results();return}
+  const al=T.closest('[data-al]');if(al){const v=al.dataset.al,a=S.flt.al;a.includes(v)?a.splice(a.indexOf(v),1):a.push(v);results();return}
+  if(T.closest('#clr')){S.flt={stops:'any',max:0,al:[],time:[]};results();return}
+  if(T.closest('#flexBtn')){loadFlex();return}
+  const sh=T.closest('[data-shift]');if(sh){const k=+sh.dataset.shift;if(!k)return;S.legs.forEach(l=>l.date=addD(l.date,k));S.ret=addD(S.ret,k);legsUI();toast('Searching '+fd(S.legs[0].date));search();return}
+  if(T.closest('#track')){const m=minOffer();const A=store.get('alerts2',[]);A.unshift({key:trackKey(),label:S.run.map(l=>l.f).join(' → ')+' → '+S.run[S.run.length-1].t+' · '+fd(S.run[0].date),slices:S.run,cabin:S.cabin,adults:S.adults,childAges:S.childAges.slice(),price:m.total,currency:m.currency,at:TODAY,demo:!API.live});store.set('alerts2',A.slice(0,20));alertsUI();results();toast('Tracking — see Price alerts');return}
+  if(T.closest('#alRefresh')){refreshAlerts();return}
+  const ex=T.closest('[data-ex]');if(ex){const d=exDate();S.trip='return';S.legs=[{f:EX.from,t:ex.dataset.ex,date:d}];S.ret=addD(d,7);consoleUI();search();return}
+  const ad=T.closest('[data-aldel]');if(ad){const A=store.get('alerts2',[]);A.splice(+ad.dataset.aldel,1);store.set('alerts2',A);alertsUI();if(S.phase==='done')results();return}
+  const as=T.closest('[data-alsearch]');if(as){const a=store.get('alerts2',[])[+as.dataset.alsearch];S.cabin=a.cabin;S.adults=a.adults;S.childAges=a.childAges.slice();
+    if(a.slices.length===2&&a.slices[0].f===a.slices[1].t&&a.slices[0].t===a.slices[1].f){S.trip='return';S.legs=[{...a.slices[0]}];S.ret=a.slices[1].date}else if(a.slices.length===1){S.trip='oneway';S.legs=[{...a.slices[0]}]}else{S.trip='multi';S.legs=a.slices.map(x=>({...x}))}
+    consoleUI();search();return}
+  if(T.closest('#acct')){store.get('user',null)?account():signIn();return}
+  if(T.closest('#tripsBtn')){modal(`<h3 class="disp" id="mt">Trips</h3>${tripsHTML()}<div class="mact"><button class="btn pri" id="mclose">Close</button></div>`);return}
+  const inf=T.closest('[data-info]');if(inf){info(inf.dataset.info);return}
+  if(T.closest('#mx')||T.closest('#mclose')||T===$('#ov')){if(!BK.busy)close();return}
+  if(T.closest('#signOut')){store.set('user',null);acctUI();close();toast('Signed out');return}
+  const bk=T.closest('[data-bk]');if(bk){BK.step=+bk.dataset.bk;BK.err='';bkUI();return}
+  if(T.closest('#confirm')){confirmBooking();return}
+  if(T.closest('#copyRef')){navigator.clipboard.writeText(BK.ref).then(()=>toast('Reference copied'),()=>toast('Copy not allowed here — it is '+BK.ref));return}
+});
+document.addEventListener('change',e=>{
+  const T=e.target;
+  if(T.matches('[data-date]')){const i=+T.dataset.date;if(!T.value)return;S.legs[i].date=T.value;if(S.trip==='return'&&S.ret<T.value)S.ret=addD(T.value,7);legsUI();hero();markStale();return}
+  if(T.matches('[data-ret]')){if(T.value)S.ret=T.value;legsUI();markStale();return}
+  if(T.matches('[data-age]')){S.childAges[+T.dataset.age]=+T.value;markStale();return}
+  if(T.matches('[data-x]')){BK[T.dataset.x]=T.checked;const el=$('#bkT');if(el)el.textContent=gbp(bkTotal());return}
+  if(T.id==='exFrom'){EX.from=T.value;exCalc();exUI();return}
+  if(T.id==='exMonth'){EX.month=T.value;exCalc();exUI();return}
+});
+document.addEventListener('input',e=>{
+  const T=e.target;
+  if(T.matches('.apin')){acShow(T);return}
+  if(T.id==='maxp'){S.flt.max=+T.value>=+T.max?0:+T.value;$('#mxv').textContent=S.flt.max?money(S.flt.max,S.offers[0].currency):'any';clearTimeout(results.t);results.t=setTimeout(()=>{results();const m=$('#maxp');if(m)m.focus()},250);return}
+  if(T.id==='exBudget'){EX.budget=+T.value;exUI();return}
+});
+document.addEventListener('focusin',e=>{if(e.target.matches('.apin')){e.target.value='';acShow(e.target)}});
+document.addEventListener('focusout',e=>{if(e.target.matches('.apin'))setTimeout(()=>{if(acIn===e.target&&document.activeElement!==e.target)acHide()},150)});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(!$('#ov').hidden&&!BK.busy)close();else if(acIn)acHide();return}
+  if(!acIn||e.target!==acIn)return;const B=$$('#aclist button');if(!B.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();acIdx=(acIdx+(e.key==='ArrowDown'?1:-1)+B.length)%B.length;B.forEach((b,k)=>b.classList.toggle('on',k===acIdx));B[acIdx].scrollIntoView({block:'nearest'})}
+  if(e.key==='Enter'||(e.key==='Tab'&&acIn.value.trim())){e.preventDefault();acPick(B[acIdx].dataset.pickAp)}
+});
+const okMail=m=>/^\S+@\S+\.\S+$/.test(m),okPhone=p=>/^\+\d{7,15}$/.test(p.replace(/[\s()-]/g,''));
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,E=f.elements;
+  if(f.id==='console'){search();return}
+  if(f.id==='fSign'){const n=E.fullname.value.trim(),m=E.email.value.trim(),p=E.phone.value.trim();if(!n||!okMail(m)){$('#sErr').textContent='Enter your name and a valid email.';return}if(p&&!okPhone(p)){$('#sErr').textContent='Start the mobile number with + and the country code.';return}store.set('user',{name:n,email:m,phone:p});acctUI();close();toast('Welcome, '+n.split(' ')[0]);return}
+  if(f.id==='fWait'){const m=E.email.value.trim();if(!okMail(m)){$('#wErr').textContent='Enter a valid email.';return}store.set('waitlist',m);close();toast("You're on the list");return}
+  if(f.id==='fBk'){
+    const P=BK.pax.map((p,k)=>({...p,title:E['title'+k].value,gender:E['gender'+k].value,given:E['given'+k].value.trim(),family:E['family'+k].value.trim(),dob:E['dob'+k].value}));
+    const m=E.email.value.trim(),ph=E.phone.value.replace(/[\s()-]/g,'');BK.pax=P;BK.email=m;BK.phone=ph;
+    const bad=P.findIndex(p=>!p.title||!p.gender||!p.given||!p.family||!p.dob);
+    if(bad>-1){$('#bErr').textContent=`Complete every field for traveller ${bad+1}.`;return}
+    const last=dUTC(BK.offer.slices[BK.offer.slices.length-1].date);
+    const ageAt=d=>{const a=dUTC(d);let y=last.getUTCFullYear()-a.getUTCFullYear();if(last<new Date(Date.UTC(last.getUTCFullYear(),a.getUTCMonth(),a.getUTCDate())))y--;return y};
+    const wrong=P.findIndex(p=>p.kind==='Adult'?ageAt(p.dob)<18:ageAt(p.dob)!==p.age);
+    if(wrong>-1){$('#bErr').textContent=P[wrong].kind==='Adult'?`Traveller ${wrong+1} must be 18 or over on the day of travel.`:`Traveller ${wrong+1}'s date of birth makes them ${ageAt(P[wrong].dob)} when travelling, not ${P[wrong].age}. Change the age and search again.`;return}
+    if(!okMail(m)){$('#bErr').textContent='Enter a valid email.';return}
+    if(!okPhone(ph)){$('#bErr').textContent='Start the mobile number with + and the country code.';return}
+    BK.step=1;bkUI();if(API.live)priceCheck();return}
+});
+
+/* ---------- start ---------- */
+(async()=>{
+  consoleUI();acctUI();exInit();exCalc();exUI();alertsUI();hero();
+  await connect();
+  if(!API.live)search();
+})();
+}
+</script>
+</body>
+</html>

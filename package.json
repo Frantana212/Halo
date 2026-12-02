@@ -1,0 +1,9 @@
+{
+  "name": "halo-flights",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Halo flight search — front end plus a small Duffel API server",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
