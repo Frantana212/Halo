@@ -17,7 +17,7 @@ if (existsSync(join(root, '.env'))) {
 }
 
 const routes = {};
-for (const name of ['status', 'places', 'search', 'flex', 'offer', 'book', 'card-key']) {
+for (const name of ['status', 'places', 'search', 'flex', 'offer', 'book', 'card-key', 'ask']) {
   routes['/api/' + name] = (await import(`./api/${name}.js`)).default;
 }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };

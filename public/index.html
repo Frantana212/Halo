@@ -196,6 +196,18 @@ footer button{background:none;border:0;color:var(--mute);padding:8px}
 .grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
 .cardbox{background:#fff;border-radius:14px;padding:10px;margin-top:12px;min-height:90px;color:#14161a}
 .testcard{background:var(--bg);border:1px dashed var(--line2);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;color:var(--soft)}
+.ask{background:linear-gradient(135deg,rgba(255,181,71,.10),rgba(111,211,255,.06));border:1px solid var(--line2);border-radius:20px;padding:16px 18px;margin-bottom:14px}
+.askin{display:flex;gap:8px;margin-top:6px}
+.askin input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;min-height:48px}
+.askin input:focus{outline:none;border-color:var(--amber)}
+.askin button{border:0;border-radius:14px;background:var(--amber);color:var(--bg);font-weight:700;padding:0 20px;min-height:48px}
+.examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.examples button{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:13px;color:var(--soft);min-height:34px}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin-top:12px}
+.idea{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.idea h3{margin:0;font-size:20px}.idea .why{font-size:14px;color:var(--soft);margin:0}
+.idea .pr{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700}
+.idea button{margin-top:auto;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;padding:12px;min-height:44px}
 .okline{color:var(--go);font-size:14px}.warnline{color:var(--amber);font-size:14px}
 </style>
 </head>
@@ -220,6 +232,12 @@ footer button{background:none;border:0;color:var(--mute);padding:8px}
 </section>
 
 <section id="search" aria-label="Search flights">
+<div class="ask" id="askBox" hidden>
+<form id="askForm"><label for="askQ" class="lab">Just ask · powered by Claude</label>
+<div class="askin"><input id="askQ" maxlength="400" placeholder="Somewhere warm in February, under £300, 5 nights" autocomplete="off" enterkeyhint="search"><button type="submit">Ask</button></div></form>
+<div class="examples"><button type="button" data-ex-q="Somewhere warm in February under £300, 5 nights">Warm in February</button><button type="button" data-ex-q="A long weekend city break next month, two adults">City break</button><button type="button" data-ex-q="Family holiday at Easter, 2 adults and kids aged 6 and 9, beach">Family Easter</button></div>
+<div id="askOut" aria-live="polite"></div>
+</div>
 <form class="console" id="console" novalidate>
 <div class="row">
 <div class="seg" role="group" aria-label="Trip type" data-k="trip"></div>
@@ -331,7 +349,7 @@ const store={get(k,d){try{const v=localStorage.getItem('halo.'+k);return v?JSON.
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2800)};
 
 /* ---------- server connection ---------- */
-const API={live:false,mode:'demo',booking:false};
+const API={live:false,mode:'demo',booking:false,ask:false};
 async function api(path,body){
   const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
   const j=await r.json().catch(()=>({}));
@@ -339,8 +357,8 @@ async function api(path,body){
   return j;
 }
 async function connect(){
-  try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const r=await fetch('/api/status',{signal:c.signal});if(!r.ok)throw 0;const j=await r.json();if(j.live){API.live=true;API.mode=j.mode;API.booking=j.booking}}catch(e){}
-  const b=$('#mode');b.className='badge'+(API.live?(API.mode==='test'?' test':' live'):'');b.textContent=API.live?(API.mode==='test'?'Duffel test mode':'Live fares'):'Demo fares';
+  try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const r=await fetch('/api/status',{signal:c.signal});if(!r.ok)throw 0;const j=await r.json();if(j.live){API.live=true;API.mode=j.mode;API.booking=j.booking;API.ask=!!j.ask}}catch(e){}
+  const b=$('#mode');b.className='badge'+(API.live?(API.mode==='test'?' test':' live'):'');b.textContent=API.live?(API.mode==='test'?'Duffel test mode':'Live fares'):'Demo fares';$('#askBox').hidden=!API.ask;
 }
 
 /* ---------- demo fare engine (used when no server is connected) ---------- */
@@ -715,6 +733,26 @@ function confirmBooking(){
   BK.busy=true;setErr('');payBtn();setStat('<span class="spin"></span> Checking card…');BK.card.submit();
 }
 
+/* ---------- Just ask (Claude) ---------- */
+let askIdeas=[];
+async function ask(q){
+  q=(q||'').trim();const out=$('#askOut');if(q.length<3){out.innerHTML='<p class="err">Tell Halo what kind of trip you have in mind.</p>';return}
+  out.innerHTML='<p class="small" style="margin:12px 0 0"><span class="spin"></span> Claude is planning ideas and Halo is checking live fares… about 15 seconds.</p>';
+  const id=ask.id=(ask.id||0)+1;
+  try{const j=await api('/api/ask',{q,from:S.legs[0].f});if(id!==ask.id)return;
+    askIdeas=j.ideas||[];askIdeas.forEach(i=>{Object.values(i.places||{}).forEach(addPlace);addPlace({code:i.to,city:i.city,country:i.country})});ask.ctx=j;
+    out.innerHTML=`<p style="margin:12px 0 0">${esc(j.intro)}</p>`+(askIdeas.length?`<div class="ideas">${askIdeas.map((i,k)=>`<div class="idea">
+<div class="row" style="align-items:baseline"><h3 class="disp">${esc(i.city)}</h3><span class="small">${esc(i.country)}</span></div>
+<p class="why">${esc(i.why)}</p>
+<div class="small">${esc(j.origin)} → ${esc(i.to)} · ${fd(i.depart)}${i.ret?' – '+fd(i.ret):' · one way'}</div>
+${i.price!=null?`<div><span class="pr">${money(i.price,i.currency)}</span> <span class="small">total · ${esc(i.owner||'')}${i.stops?' · '+i.stops+' stop'+(i.stops>1?'s':''):' · direct'}</span></div>${i.withinBudget===false?'<span class="tag warn" style="align-self:flex-start">Over your budget</span>':i.withinBudget?'<span class="tag hi" style="align-self:flex-start">Within budget</span>':''}`:'<div class="small">No fares found for these dates</div>'}
+<button data-idea="${k}">See all flights</button></div>`).join('')}</div><p class="note">Ideas by Claude. Prices are live from Duffel and include taxes${API.mode==='test'?' (test mode)':''}.</p>`:'');
+  }catch(e){if(id===ask.id)out.innerHTML=`<p class="err">${esc(e.message)}</p>`}
+}
+function useIdea(k){const i=askIdeas[k],c=ask.ctx;if(!i||!c)return;
+  S.trip=i.ret?'return':'oneway';S.legs=[{f:c.origin,t:i.to,date:i.depart}];if(i.ret)S.ret=i.ret;S.adults=c.adults;S.childAges=(c.children||[]).slice();S.cabin=c.cabin;
+  consoleUI();hero();search()}
+
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const T=e.target;
@@ -732,6 +770,8 @@ document.addEventListener('click',e=>{
   const ap=T.closest('[data-pick-ap]');if(ap){acPick(ap.dataset.pickAp);return}
   const rc=T.closest('[data-recent]');if(rc){const r=store.get('recent2',[])[+rc.dataset.recent];Object.assign(S,{trip:r.trip,cabin:r.cabin,adults:r.adults,childAges:r.childAges||[],legs:r.legs.map(l=>({...l,date:l.date<TODAY?addD(TODAY,14):l.date})),ret:r.ret<TODAY?addD(TODAY,21):r.ret});consoleUI();search();return}
   if(T.closest('#retry')){search();return}
+  const eq=T.closest('[data-ex-q]');if(eq){$('#askQ').value=eq.dataset.exQ;ask(eq.dataset.exQ);return}
+  const idb=T.closest('[data-idea]');if(idb){useIdea(+idb.dataset.idea);return}
   const pk=T.closest('[data-pick]');if(pk){book(pk.dataset.pick);return}
   const st=T.closest('[data-stops]');if(st){S.flt.stops=st.dataset.stops;results();return}
   const tm=T.closest('[data-time]');if(tm){const v=tm.dataset.time,a=S.flt.time;a.includes(v)?a.splice(a.indexOf(v),1):a.push(v);results();return}
@@ -783,6 +823,7 @@ const okMail=m=>/^\S+@\S+\.\S+$/.test(m),okPhone=p=>/^\+\d{7,15}$/.test(p.replac
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,E=f.elements;
   if(f.id==='console'){search();return}
+  if(f.id==='askForm'){ask($('#askQ').value);$('#askQ').blur();return}
   if(f.id==='fSign'){const n=E.fullname.value.trim(),m=E.email.value.trim(),p=E.phone.value.trim();if(!n||!okMail(m)){$('#sErr').textContent='Enter your name and a valid email.';return}if(p&&!okPhone(p)){$('#sErr').textContent='Start the mobile number with + and the country code.';return}store.set('user',{name:n,email:m,phone:p});acctUI();close();toast('Welcome, '+n.split(' ')[0]);return}
   if(f.id==='fWait'){const m=E.email.value.trim();if(!okMail(m)){$('#wErr').textContent='Enter a valid email.';return}store.set('waitlist',m);close();toast("You're on the list");return}
   if(f.id==='fBk'){
