@@ -30,13 +30,12 @@ Customers pay by card in Duffel's secure card form, an iframe from Duffel, so ca
 - Live mode: Duffel support must approve card payments for your account first. Then set `ALLOW_LIVE_BOOKINGS=true`.
 - Your own fee: Duffel Cards charges the exact airline fare. A separate service fee would need its own charge, for example through Stripe.
 
-## "Just ask" box (Claude on Amazon Bedrock)
-Visitors can type a trip in plain words, like "somewhere warm in February under £300". Claude (Haiku 4.5 on Bedrock) turns it into up to 4 concrete searches, and Halo prices each one live with Duffel. The box only appears once these Vercel environment variables are set:
-- `AWS_BEARER_TOKEN_BEDROCK`: a Bedrock API key (Secret)
-- `BEDROCK_REGION`: the AWS region where Claude is enabled, e.g. `eu-west-2`
-- `BEDROCK_MODEL_ID` (optional): defaults to `global.anthropic.claude-haiku-4-5-20251001-v1:0`
+## "Just ask" box (Claude)
+Visitors can type a trip in plain words, like "somewhere warm in February under £300". Claude turns it into up to 4 concrete searches, and Halo prices each one live with Duffel. The box appears once one of these is set in Vercel:
+- `ANTHROPIC_API_KEY` (recommended): a Claude API key from the Claude Console (platform.claude.com/settings/keys), with credits added. Optional: `ANTHROPIC_MODEL`, which defaults to `claude-haiku-5-5`.
+- or `AWS_BEARER_TOKEN_BEDROCK` plus `BEDROCK_REGION` and `BEDROCK_MODEL_ID`, for Claude on Amazon Bedrock.
 
-Each ask costs one small Claude call plus up to 4 Duffel searches.
+If both are set, the Anthropic API is used. Each ask costs one small Claude call plus up to 4 Duffel searches.
 
 ## What the server does
 | Endpoint | Purpose |

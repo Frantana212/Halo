@@ -1,5 +1,5 @@
 import { handler, duffel, body, httpError, offerRequestBody, mapOffer } from '../lib/duffel.js';
-import { askWithTool } from '../lib/bedrock.js';
+import { askWithTool } from '../lib/claude.js';
 
 // POST /api/ask  { q: "somewhere warm in February under £300", from: "LHR" }
 // Claude turns the request into up to 4 concrete searches, Halo prices them live
