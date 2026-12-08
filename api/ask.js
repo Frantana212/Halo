@@ -44,8 +44,9 @@ const TOOL = {
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
-export default handler(['POST'], async (req) => {
-  const b = body(req);
+// GET /api/ask?q=...&from=LHR does the same, for quick checks from a browser.
+export default handler(['POST', 'GET'], async (req) => {
+  const b = req.method === 'GET' ? (req.query || {}) : body(req);
   const q = String(b.q || '').trim();
   if (q.length < 3) throw httpError(400, 'Tell Halo where or what kind of trip you have in mind.');
   if (q.length > 400) throw httpError(400, 'Keep it under 400 characters.');
