@@ -23,6 +23,21 @@ node server.js            # open http://localhost:3000
 ```
 On a VPS, keep it running with `pm2 start server.js` or a systemd service, and put it behind HTTPS (Caddy or nginx).
 
+## Payments with Revolut (recommended)
+Customers pay Halo through Revolut's secure pop-up, by card, Apple Pay or Google Pay. Halo then books the seats with Duffel, paid from your Duffel balance. If the airline can't confirm, the customer is refunded in full automatically. Revolut charges 1% + 20p for UK consumer cards on the Basic plan.
+
+Set these in Vercel:
+- `REVOLUT_SECRET_KEY`: the Merchant API **secret** key (Secret). Start with a sandbox key.
+- `REVOLUT_ENV`: `sandbox` (default) or `prod`.
+- `HALO_FEE` (optional): a fixed booking fee per order, e.g. `4.99`. It's shown to customers before they pay.
+
+How it works: `POST /api/pay-start` checks passengers and the latest fare, then creates a Revolut order for fare + fee. The page opens the pop-up. `POST /api/pay-complete` confirms with Revolut that this exact order was paid, books with Duffel, and refunds automatically if booking fails. Repeat calls return the same booking and never book twice.
+
+Before going live:
+- Keep your Duffel balance topped up. Every booking is paid from it.
+- Add a Revolut webhook plus a small database, so a payment still turns into a booking if the customer closes the page mid-way. Until then, check Revolut payments without a matching Duffel order daily.
+- Pay by Bank can't be tested in Revolut's sandbox, and its refunds aren't automatic. Add it after card payments are proven.
+
 ## Card payments (Duffel Cards)
 Customers pay by card in Duffel's secure card form, an iframe from Duffel, so card numbers never touch your server. Their bank may ask them to confirm with 3D Secure. The airline then charges the card for the fare.
 - The card form is a React component, so `npm run build` bundles it into `public/halo-card.js`. Vercel runs this automatically. On your own server, run `npm install && npm run build` once.
@@ -46,6 +61,8 @@ If both are set, the Anthropic API is used. Each ask costs one small Claude call
 | `POST /api/flex` | Same search at ±1–3 days, cheapest per day (up to 6 extra searches) |
 | `GET /api/offer?id=` | Re-checks the latest price before checkout |
 | `POST /api/ask` | Claude plans trips from plain words; Halo prices them live |
+| `POST /api/pay-start` | Checks the booking, creates the Revolut order (fare + fee) |
+| `POST /api/pay-complete` | Verifies the Revolut payment, books with Duffel, refunds if it fails |
 | `POST /api/card-key` | Short-lived key for the card form and the 3D Secure check |
 | `POST /api/book` | Creates the order, paid by card (or from the balance in test mode) |
 

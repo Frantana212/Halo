@@ -1,10 +1,14 @@
 import { handler, mode, bookingEnabled } from '../lib/duffel.js';
 import { claudeReady } from '../lib/claude.js';
+import { revolutReady, revolutMode, haloFee } from '../lib/revolut.js';
 
-// Tells the page whether live fares, booking and the Claude assistant are available.
+// Tells the page what is switched on: live fares, booking, how customers pay, and the Claude assistant.
 export default handler(['GET'], async () => ({
   live: mode() !== 'off',
   mode: mode(),
   booking: bookingEnabled(),
+  pay: revolutReady() ? 'revolut' : 'duffel-cards',
+  payMode: revolutReady() ? revolutMode() : null,
+  fee: haloFee(),
   ask: mode() !== 'off' && claudeReady(),
 }));

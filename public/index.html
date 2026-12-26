@@ -310,6 +310,7 @@ footer button{background:none;border:0;color:var(--mute);padding:8px}
 <div class="ov" id="ov" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><button class="x" id="mx" aria-label="Close">×</button><div id="mb"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="/halo-card.js" defer></script>
+<script src="/halo-revolut.js" defer></script>
 
 <script>
 {
@@ -329,7 +330,7 @@ const pickTo=(f,avoid)=>['CDG','AMS','BCN','JFK','DXB'].find(c=>c!==f&&c!==avoid
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=(n,cur='GBP')=>{try{return new Intl.NumberFormat('en-GB',{style:'currency',currency:cur,maximumFractionDigits:0}).format(n)}catch(e){return cur+' '+Math.round(n)}};
+const money=(n,cur='GBP')=>{const d=Math.abs(Math.round(n*100)%100)?2:0;try{return new Intl.NumberFormat('en-GB',{style:'currency',currency:cur,minimumFractionDigits:d,maximumFractionDigits:d}).format(n)}catch(e){return cur+' '+Number(n).toFixed(d)}};
 const gbp=n=>money(n,'GBP');
 const rad=d=>d*Math.PI/180;
 function distLL(A,B){const h=Math.sin(rad(B.lat-A.lat)/2)**2+Math.cos(rad(A.lat))*Math.cos(rad(B.lat))*Math.sin(rad(B.lon-A.lon)/2)**2;return 2*6371*Math.asin(Math.sqrt(h))}
@@ -349,7 +350,7 @@ const store={get(k,d){try{const v=localStorage.getItem('halo.'+k);return v?JSON.
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2800)};
 
 /* ---------- server connection ---------- */
-const API={live:false,mode:'demo',booking:false,ask:false};
+const API={live:false,mode:'demo',booking:false,ask:false,pay:'duffel-cards',payMode:null,fee:0};
 async function api(path,body){
   const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
   const j=await r.json().catch(()=>({}));
@@ -357,7 +358,7 @@ async function api(path,body){
   return j;
 }
 async function connect(){
-  try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const r=await fetch('/api/status',{signal:c.signal});if(!r.ok)throw 0;const j=await r.json();if(j.live){API.live=true;API.mode=j.mode;API.booking=j.booking;API.ask=!!j.ask}}catch(e){}
+  try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const r=await fetch('/api/status',{signal:c.signal});if(!r.ok)throw 0;const j=await r.json();if(j.live){API.live=true;API.mode=j.mode;API.booking=j.booking;API.ask=!!j.ask;API.pay=j.pay||'duffel-cards';API.payMode=j.payMode||null;API.fee=Number(j.fee)||0}}catch(e){}
   const b=$('#mode');b.className='badge'+(API.live?(API.mode==='test'?' test':' live'):'');b.textContent=API.live?(API.mode==='test'?'Duffel test mode':'Live fares'):'Demo fares';$('#askBox').hidden=!API.ask;
 }
 
@@ -637,7 +638,7 @@ function travellers(){return[...Array.from({length:S.adults},()=>({kind:'Adult'}
 function book(id){
   const o=S.offers.find(x=>x.id===id);if(!o)return;const u=store.get('user',null);
   const T=travellers();const n=(u&&u.name||'').trim().split(/\s+/);
-  Object.assign(BK,{offer:o,step:0,price:o.total,note:'',busy:false,err:'',bag:false,seat:false,flexT:false,email:u?u.email:'',phone:u&&u.phone||'',
+  Object.assign(BK,{payDone:false,offer:o,step:0,price:o.total,note:'',busy:false,err:'',bag:false,seat:false,flexT:false,email:u?u.email:'',phone:u&&u.phone||'',
     pax:T.map((t,k)=>({...t,title:'',given:k===0&&u?(n.slice(0,-1).join(' ')||n[0]):'',family:k===0&&u&&n.length>1?n[n.length-1]:'',dob:'',gender:''}))});
   bkUI();
 }
@@ -665,7 +666,16 @@ ${nb?`<label class="opt"><input type="checkbox" data-x="bag" ${BK.bag?'checked':
 <label class="opt"><input type="checkbox" data-x="flexT" ${BK.flexT?'checked':''}><div>Flexible ticket<small>Change dates once with no airline fee</small></div><b>${gbp(n*45)}</b></label>
 <div class="sumrow" style="margin-top:14px;border:0"><span>Total so far</span><b id="bkT">${gbp(bkTotal())}</b></div>
 <div class="mact"><button class="btn out" data-bk="0">Back</button><button class="btn amb" data-bk="2">Review</button></div>`)}}
-  if(BK.step===2&&API.live){const can=API.booking;modal(`<h3 class="disp" id="mt">Pay & confirm</h3>${steps()}${summary()}
+  if(BK.step===2&&API.live&&API.pay==='revolut'){const can=API.booking&&!BK.payDone,tot=Math.round((BK.price+API.fee)*100)/100;modal(`<h3 class="disp" id="mt">Pay & confirm</h3>${steps()}${summary()}
+<div class="sumrow"><span>Flights · ${n} traveller${n>1?'s':''} · ${S.cabin}</span><span>${money(BK.price,o.currency)}</span></div>
+${API.fee?`<div class="sumrow"><span>Halo booking fee</span><span>${money(API.fee,o.currency)}</span></div>`:''}
+<div class="sumrow" style="border:0"><b>Total</b><b style="font-size:22px;color:var(--amber)">${money(tot,o.currency)}</b></div>
+<p class="small">${BK.pax.map(p=>esc(p.given+' '+p.family)).join(', ')} · tickets to ${esc(BK.email)}</p>
+<p class="small">Pay securely with Revolut by card, Apple Pay or Google Pay. If the airline can't confirm your seats, you're refunded in full automatically.</p>
+${API.payMode==='sandbox'?'<div class="testcard"><b>Test mode.</b> Payments go to Revolut\'s sandbox and nothing is charged. Use one of Revolut\'s sandbox test cards.</div>':''}
+<p class="small" id="pstat" style="min-height:1.2em"></p><p class="err" id="cErr">${esc(BK.err)}</p>
+<div class="mact"><button class="btn out" data-bk="0" id="bkBack">Back</button><button class="btn amb" id="confirm" ${can?'':'disabled'}>Pay ${money(tot,o.currency)}</button></div>`)}
+  else if(BK.step===2&&API.live){const can=API.booking;modal(`<h3 class="disp" id="mt">Pay & confirm</h3>${steps()}${summary()}
 <div class="sumrow" style="border:0"><b>Total · ${n} traveller${n>1?'s':''} · ${S.cabin}</b><b style="font-size:22px;color:var(--amber)">${money(BK.price,o.currency)}</b></div>
 <p class="small">${BK.pax.map(p=>esc(p.given+' '+p.family)).join(', ')} · tickets to ${esc(BK.email)}</p>
 ${can?`<span class="lab" style="margin-top:8px">Card details</span><div class="cardbox" id="cardBox"></div>
@@ -681,7 +691,7 @@ ${extrasCost()?`<div class="sumrow"><span>Extras</span><span>${money(extrasCost(
 <p class="small">Demo booking: no payment is taken and no airline is contacted.</p>
 <p class="err" id="cErr"></p>
 <div class="mact"><button class="btn out" data-bk="1">Back</button><button class="btn amb" id="confirm">Confirm booking</button></div>`)}
-  if(BK.step===3)modal(`<h3 class="disp" id="mt">You're going ✈</h3><p style="color:var(--soft)">Booking reference</p><div class="ref" id="refv">${esc(BK.ref)}</div><p class="small" style="margin-top:12px">${BK.kind==='demo'?'Demo booking saved to Trips on this device.':BK.kind==='testbal'?'Duffel test order paid from your test balance. Nothing was charged. Saved to Trips.':BK.kind==='test'?'Duffel test order paid with a test card. Nothing was charged. Saved to Trips.':'Paid and confirmed with the airline. Saved to Trips on this device.'}</p><div class="mact"><button class="btn out" id="copyRef">Copy reference</button><button class="btn pri" id="mclose">Done</button></div>`);
+  if(BK.step===3)modal(`<h3 class="disp" id="mt">You're going ✈</h3><p style="color:var(--soft)">Booking reference</p><div class="ref" id="refv">${esc(BK.ref)}</div><p class="small" style="margin-top:12px">${BK.kind==='demo'?'Demo booking saved to Trips on this device.':BK.kind==='revtest'?'Test booking paid in Revolut\'s sandbox. Nothing was charged. Saved to Trips.':BK.kind==='testbal'?'Duffel test order paid from your test balance. Nothing was charged. Saved to Trips.':BK.kind==='test'?'Duffel test order paid with a test card. Nothing was charged. Saved to Trips.':'Paid and confirmed with the airline. Saved to Trips on this device.'}</p><div class="mact"><button class="btn out" id="copyRef">Copy reference</button><button class="btn pri" id="mclose">Done</button></div>`);
 }
 async function priceCheck(){BK.busy=true;BK.err='';BK.note='';bkUI();
   try{const j=await api('/api/offer?id='+encodeURIComponent(BK.offer.id));const p=j.offer.total;
@@ -690,7 +700,7 @@ async function priceCheck(){BK.busy=true;BK.err='';BK.note='';bkUI();
   BK.busy=false;if(BK.step===1)bkUI()}
 const setErr=t=>{const e=$('#cErr');if(e)e.textContent=t||''};
 const setStat=t=>{const e=$('#pstat');if(e)e.innerHTML=t||''};
-function payBtn(){const b=$('#confirm'),k=$('#bkBack');if(b){b.disabled=BK.busy;b.innerHTML=BK.busy?'<span class="spin"></span> Processing…':'Pay '+money(BK.price,BK.offer.currency)}if(k)k.disabled=BK.busy}
+function payBtn(){const b=$('#confirm'),k=$('#bkBack');if(b){b.disabled=BK.busy;b.innerHTML=BK.busy?'<span class="spin"></span> Processing…':'Pay '+money(API.pay==='revolut'?Math.round((BK.price+API.fee)*100)/100:BK.price,BK.offer.currency);if(BK.payDone)b.disabled=true}if(k)k.disabled=BK.busy}
 async function mountCard(){
   const box=$('#cardBox');if(!box)return;
   box.innerHTML='<p style="margin:8px;font-size:14px"><span class="spin"></span> Loading secure card form…</p>';
@@ -719,6 +729,26 @@ async function payWithCard(cardId){
   await placeOrder(ses.id);
 }
 function saveTrip(ref,kind,total,currency){const o=BK.offer;const T=store.get('trips2',[]);T.unshift({ref,kind,total,currency,route:o.slices.map(x=>x.f).join(' → ')+' → '+o.slices[o.slices.length-1].t,dates:o.slices.map(x=>fd(x.date)).join(', '),names:BK.pax.map(p=>p.given+' '+p.family).join(', ')});store.set('trips2',T)}
+function paxPayload(){
+  const ad=S.paxIds.filter(p=>p.type==='adult'),ch=S.paxIds.filter(p=>p.type!=='adult');
+  return BK.pax.map((p,k)=>({id:((p.kind==='Adult'?ad[k]:ch[k-S.adults])||{}).id,title:p.title,gender:p.gender,given_name:p.given,family_name:p.family,born_on:p.dob}));
+}
+async function payRevolut(){
+  const o=BK.offer;
+  for(let i=0;i<20&&!window.HaloRevolut;i++)await new Promise(r=>setTimeout(r,250));
+  if(!window.HaloRevolut){setErr('The payment window could not load. Refresh the page and try again.');return}
+  const req={offerId:o.id,expectedTotal:BK.price,email:BK.email,phone:BK.phone,passengers:paxPayload()};
+  BK.busy=true;payBtn();setErr('');setStat('<span class="spin"></span> Preparing secure payment…');
+  let start;
+  try{start=await api('/api/pay-start',req)}catch(e){BK.busy=false;payBtn();setStat('');setErr(e.message);return}
+  setStat('Complete the payment in the Revolut window…');
+  try{await HaloRevolut.pay(start.token,start.mode,{email:BK.email,name:BK.pax[0].given+' '+BK.pax[0].family})}
+  catch(e){BK.busy=false;payBtn();setStat('');setErr(e&&e.cancelled?'Payment cancelled. You have not been charged.':'The payment did not go through. You have not been charged.'+(e&&e.message?' ('+e.message+')':''));return}
+  setStat('<span class="spin"></span> Payment received. Booking your seats with the airline…');
+  try{const j=await api('/api/pay-complete',{...req,revolutOrderId:start.orderId});
+    BK.ref=j.ref;BK.kind=start.mode==='sandbox'||j.test?'revtest':'live';saveTrip(j.ref,BK.kind==='revtest'?'Test booking':'Booked',start.total,start.currency);BK.busy=false;BK.step=3;bkUI()}
+  catch(e){BK.busy=false;BK.payDone=true;payBtn();setStat('');setErr(e.message)}
+}
 async function placeOrder(sid){
   const o=BK.offer;
   const ad=S.paxIds.filter(p=>p.type==='adult'),ch=S.paxIds.filter(p=>p.type!=='adult');
@@ -729,6 +759,7 @@ async function placeOrder(sid){
 }
 function confirmBooking(){
   if(!API.live){BK.ref='HL'+Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');BK.kind='demo';saveTrip(BK.ref,'Demo',bkTotal(),BK.offer.currency);BK.step=3;bkUI();return}
+  if(API.pay==='revolut'){payRevolut();return}
   if(!BK.card){setErr('The card form is still loading.');return}
   BK.busy=true;setErr('');payBtn();setStat('<span class="spin"></span> Checking card…');BK.card.submit();
 }
