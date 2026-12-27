@@ -638,7 +638,7 @@ function travellers(){return[...Array.from({length:S.adults},()=>({kind:'Adult'}
 function book(id){
   const o=S.offers.find(x=>x.id===id);if(!o)return;const u=store.get('user',null);
   const T=travellers();const n=(u&&u.name||'').trim().split(/\s+/);
-  Object.assign(BK,{payDone:false,offer:o,step:0,price:o.total,note:'',busy:false,err:'',bag:false,seat:false,flexT:false,email:u?u.email:'',phone:u&&u.phone||'',
+  Object.assign(BK,{payDone:false,offer:o,step:0,price:o.total,fare:o.fare??o.total,note:'',busy:false,err:'',bag:false,seat:false,flexT:false,email:u?u.email:'',phone:u&&u.phone||'',
     pax:T.map((t,k)=>({...t,title:'',given:k===0&&u?(n.slice(0,-1).join(' ')||n[0]):'',family:k===0&&u&&n.length>1?n[n.length-1]:'',dob:'',gender:''}))});
   bkUI();
 }
@@ -666,10 +666,8 @@ ${nb?`<label class="opt"><input type="checkbox" data-x="bag" ${BK.bag?'checked':
 <label class="opt"><input type="checkbox" data-x="flexT" ${BK.flexT?'checked':''}><div>Flexible ticket<small>Change dates once with no airline fee</small></div><b>${gbp(n*45)}</b></label>
 <div class="sumrow" style="margin-top:14px;border:0"><span>Total so far</span><b id="bkT">${gbp(bkTotal())}</b></div>
 <div class="mact"><button class="btn out" data-bk="0">Back</button><button class="btn amb" data-bk="2">Review</button></div>`)}}
-  if(BK.step===2&&API.live&&API.pay==='revolut'){const can=API.booking&&!BK.payDone,tot=Math.round((BK.price+API.fee)*100)/100;modal(`<h3 class="disp" id="mt">Pay & confirm</h3>${steps()}${summary()}
-<div class="sumrow"><span>Flights · ${n} traveller${n>1?'s':''} · ${S.cabin}</span><span>${money(BK.price,o.currency)}</span></div>
-${API.fee?`<div class="sumrow"><span>Halo booking fee</span><span>${money(API.fee,o.currency)}</span></div>`:''}
-<div class="sumrow" style="border:0"><b>Total</b><b style="font-size:22px;color:var(--amber)">${money(tot,o.currency)}</b></div>
+  if(BK.step===2&&API.live&&API.pay==='revolut'){const can=API.booking&&!BK.payDone,tot=BK.price;modal(`<h3 class="disp" id="mt">Pay & confirm</h3>${steps()}${summary()}
+<div class="sumrow" style="border:0"><b>Total · ${n} traveller${n>1?'s':''} · ${S.cabin}<br><span class="small">Includes all taxes and fees</span></b><b style="font-size:22px;color:var(--amber)">${money(tot,o.currency)}</b></div>
 <p class="small">${BK.pax.map(p=>esc(p.given+' '+p.family)).join(', ')} · tickets to ${esc(BK.email)}</p>
 <p class="small">Pay securely with Revolut by card, Apple Pay or Google Pay. If the airline can't confirm your seats, you're refunded in full automatically.</p>
 ${API.payMode==='sandbox'?'<div class="testcard"><b>Test mode.</b> Payments go to Revolut\'s sandbox and nothing is charged. Use one of Revolut\'s sandbox test cards.</div>':''}
@@ -695,12 +693,12 @@ ${extrasCost()?`<div class="sumrow"><span>Extras</span><span>${money(extrasCost(
 }
 async function priceCheck(){BK.busy=true;BK.err='';BK.note='';bkUI();
   try{const j=await api('/api/offer?id='+encodeURIComponent(BK.offer.id));const p=j.offer.total;
-    BK.note=p>BK.price+.005?`<span class="warnline">The airline's price is now ${money(p,j.offer.currency)} (was ${money(BK.price,j.offer.currency)}).</span>`:`<span class="okline">✓ Price confirmed: ${money(p,j.offer.currency)} total.</span>`;BK.price=p}
+    BK.note=(BK.fare=j.offer.fare??j.offer.total,p>BK.price+.005)?`<span class="warnline">The airline's price is now ${money(p,j.offer.currency)} (was ${money(BK.price,j.offer.currency)}).</span>`:`<span class="okline">✓ Price confirmed: ${money(p,j.offer.currency)} total.</span>`;BK.price=p}
   catch(e){BK.err=e.message+' Go back to results and search again if this keeps happening.'}
   BK.busy=false;if(BK.step===1)bkUI()}
 const setErr=t=>{const e=$('#cErr');if(e)e.textContent=t||''};
 const setStat=t=>{const e=$('#pstat');if(e)e.innerHTML=t||''};
-function payBtn(){const b=$('#confirm'),k=$('#bkBack');if(b){b.disabled=BK.busy;b.innerHTML=BK.busy?'<span class="spin"></span> Processing…':'Pay '+money(API.pay==='revolut'?Math.round((BK.price+API.fee)*100)/100:BK.price,BK.offer.currency);if(BK.payDone)b.disabled=true}if(k)k.disabled=BK.busy}
+function payBtn(){const b=$('#confirm'),k=$('#bkBack');if(b){b.disabled=BK.busy;b.innerHTML=BK.busy?'<span class="spin"></span> Processing…':'Pay '+money(BK.price,BK.offer.currency);if(BK.payDone)b.disabled=true}if(k)k.disabled=BK.busy}
 async function mountCard(){
   const box=$('#cardBox');if(!box)return;
   box.innerHTML='<p style="margin:8px;font-size:14px"><span class="spin"></span> Loading secure card form…</p>';
@@ -737,7 +735,7 @@ async function payRevolut(){
   const o=BK.offer;
   for(let i=0;i<20&&!window.HaloRevolut;i++)await new Promise(r=>setTimeout(r,250));
   if(!window.HaloRevolut){setErr('The payment window could not load. Refresh the page and try again.');return}
-  const req={offerId:o.id,expectedTotal:BK.price,email:BK.email,phone:BK.phone,passengers:paxPayload()};
+  const req={offerId:o.id,expectedTotal:BK.fare,email:BK.email,phone:BK.phone,passengers:paxPayload()};
   BK.busy=true;payBtn();setErr('');setStat('<span class="spin"></span> Preparing secure payment…');
   let start;
   try{start=await api('/api/pay-start',req)}catch(e){BK.busy=false;payBtn();setStat('');setErr(e.message);return}

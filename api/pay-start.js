@@ -17,7 +17,7 @@ export default handler(['POST'], async (req) => {
   }
   checkPassengers(b.passengers, offer, contact);
 
-  const fare = Number(offer.total_amount), fee = haloFee();
+  const fare = Number(offer.total_amount), fee = haloFee(fare);
   const route = (offer.slices || []).map(s => s.origin && s.origin.iata_code).join('-') +
     '-' + ((offer.slices || []).slice(-1)[0]?.destination?.iata_code || '');
   const order = await revolut('/api/orders', {

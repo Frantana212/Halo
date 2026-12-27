@@ -1,5 +1,6 @@
 import { handler, duffel, body, httpError, offerRequestBody, mapOffer } from '../lib/duffel.js';
 import { askWithTool } from '../lib/claude.js';
+import { withFee } from '../lib/revolut.js';
 
 // POST /api/ask  { q: "somewhere warm in February under £300", from: "LHR" }
 // Claude turns the request into up to 4 concrete searches, Halo prices them live
@@ -91,7 +92,7 @@ export default handler(['POST', 'GET'], async (req) => {
       });
       const offers = data.offers || [];
       if (!offers.length) return { ...idea, price: null };
-      const best = mapOffer(offers.reduce((a, c) => (Number(c.total_amount) < Number(a.total_amount) ? c : a)));
+      const best = withFee(mapOffer(offers.reduce((a, c) => (Number(c.total_amount) < Number(a.total_amount) ? c : a))));
       return { ...idea, price: best.total, currency: best.currency, owner: best.owner.name, stops: Math.max(...best.slices.map(s => s.s)), minutes: best.slices[0].m, options: offers.length, places: best.places };
     } catch (e) {
       return { ...idea, price: null, error: true };

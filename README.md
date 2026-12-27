@@ -29,7 +29,7 @@ Customers pay Halo through Revolut's secure pop-up, by card, Apple Pay or Google
 Set these in Vercel:
 - `REVOLUT_SECRET_KEY`: the Merchant API **secret** key (Secret). Start with a sandbox key.
 - `REVOLUT_ENV`: `sandbox` (default) or `prod`.
-- `HALO_FEE` (optional): a fixed booking fee per order, e.g. `4.99`. It's shown to customers before they pay.
+- `HALO_FEE` and `HALO_FEE_PERCENT` (optional): Halo's fee = fixed + percent of the fare, e.g. `3.99` and `3`. It's **folded into every price** customers see, from the first search result to checkout, with no separate fee line. UK law (DMCC Act 2024) bans hiding mandatory fees or adding them late ("drip pricing"), so the fee must never be charged on top of the price shown.
 
 How it works: `POST /api/pay-start` checks passengers and the latest fare, then creates a Revolut order for fare + fee with **manual capture**, so the money is only held. The page opens the pop-up. `POST /api/pay-complete` confirms with Revolut that this exact order is authorised and books with Duffel. It **captures** the money only once the airline confirms, and **releases the hold** if booking fails, so the customer is never charged for a failed booking. Repeat calls return the same booking and never book twice.
 
