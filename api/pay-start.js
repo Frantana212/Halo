@@ -25,7 +25,7 @@ export default handler(['POST'], async (req) => {
     body: {
       amount: minor(fare + fee),
       currency: offer.total_currency,
-      capture_mode: 'automatic',
+      capture_mode: 'manual', // hold the money; capture only after the airline confirms
       description: `Halo flights ${route}`.slice(0, 100),
       merchant_order_data: { reference: offerId },
       metadata: { offer_id: offerId, fare: offer.total_amount, fee: fee.toFixed(2), duffel_mode: mode() },

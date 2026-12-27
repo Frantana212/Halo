@@ -31,7 +31,7 @@ Set these in Vercel:
 - `REVOLUT_ENV`: `sandbox` (default) or `prod`.
 - `HALO_FEE` (optional): a fixed booking fee per order, e.g. `4.99`. It's shown to customers before they pay.
 
-How it works: `POST /api/pay-start` checks passengers and the latest fare, then creates a Revolut order for fare + fee. The page opens the pop-up. `POST /api/pay-complete` confirms with Revolut that this exact order was paid, books with Duffel, and refunds automatically if booking fails. Repeat calls return the same booking and never book twice.
+How it works: `POST /api/pay-start` checks passengers and the latest fare, then creates a Revolut order for fare + fee with **manual capture**, so the money is only held. The page opens the pop-up. `POST /api/pay-complete` confirms with Revolut that this exact order is authorised and books with Duffel. It **captures** the money only once the airline confirms, and **releases the hold** if booking fails, so the customer is never charged for a failed booking. Repeat calls return the same booking and never book twice.
 
 Before going live:
 - Keep your Duffel balance topped up. Every booking is paid from it.

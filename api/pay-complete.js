@@ -1,11 +1,17 @@
 import { handler, body, httpError, bookingEnabled, mode, duffel } from '../lib/duffel.js';
 import { checkContact, checkOfferId, getOffer, checkPassengers, createOrder } from '../lib/order.js';
-import { revolut, refundAll, minor } from '../lib/revolut.js';
+import { revolut, refundAll, capture, cancelHold, minor } from '../lib/revolut.js';
 
 // POST /api/pay-complete — step 2, after the customer paid in the Revolut pop-up.
 // { revolutOrderId, offerId, passengers, email, phone }
-// Confirms with Revolut that THIS order was paid in full, then books with Duffel
-// (paid from the Duffel balance). If booking fails, the customer is refunded in full.
+//
+// The Revolut order is created with manual capture, so the customer's money is HELD
+// (state "authorised"), not taken. We then book with Duffel (paid from the Duffel
+// balance) and only take the money once the airline confirms. If booking fails, the
+// hold is released, so the customer is never charged. Calling this twice is safe.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const getRev = rid => revolut(`/api/orders/${encodeURIComponent(rid)}`);
+
 export default handler(['POST'], async (req) => {
   if (!bookingEnabled()) throw httpError(403, 'Booking is switched off.');
   const b = body(req);
@@ -14,54 +20,57 @@ export default handler(['POST'], async (req) => {
   const rid = String(b.revolutOrderId || '');
   if (!/^[A-Za-z0-9-]{8,64}$/.test(rid)) throw httpError(400, 'Invalid payment reference.');
 
-  // 1. Never trust the browser: ask Revolut what was actually paid.
-  // Right after the pop-up says "success", the order can still be processing for a few seconds.
-  let paid = await revolut(`/api/orders/${encodeURIComponent(rid)}`);
-  for (let i = 0; i < 10 && ['pending', 'processing'].includes(String(paid.state).toLowerCase()); i++) {
-    await new Promise(r => setTimeout(r, 2000));
-    paid = await revolut(`/api/orders/${encodeURIComponent(rid)}`);
-  }
+  // 1. Never trust the browser: ask Revolut what happened to THIS order.
+  let paid = await getRev(rid);
+  for (let i = 0; i < 12 && ['pending', 'processing'].includes(state(paid)); i++) { await sleep(2500); paid = await getRev(rid); }
   const meta = paid.metadata || {};
   if (meta.offer_id !== offerId) throw httpError(400, 'This payment is for a different booking.');
-  const expected = minor(Number(meta.fare) + Number(meta.fee || 0));
-  const state = String(paid.state).toLowerCase();
-  if (!['completed', 'authorised'].includes(state)) {
-    console.error('Payment not completed', rid, 'state:', state);
-    if (['pending', 'processing'].includes(state)) {
-      throw httpError(409, 'PROCESSING: Your payment is still being confirmed by the bank. Please don\'t pay again. Tap "Check again" in a moment to finish your booking.');
-    }
-    throw httpError(402, 'The payment did not go through, so nothing was booked. If any money left your account, it will be returned automatically.');
+  if (Number(paid.amount) !== minor(Number(meta.fare) + Number(meta.fee || 0))) throw httpError(400, 'Payment amount does not match the booking.');
+
+  const st = state(paid);
+  if (['pending', 'processing'].includes(st)) {
+    throw httpError(409, 'PROCESSING: Your bank is still confirming the payment. Please don\'t pay again. Tap "Check again" in a moment to finish your booking.');
   }
-  if (Number(paid.amount) !== expected) throw httpError(400, 'Payment amount does not match the booking.');
+  if (!['authorised', 'completed'].includes(st)) {
+    console.error('Payment not usable', rid, 'state:', st);
+    throw httpError(402, 'The payment did not go through, so nothing was booked and you have not been charged.');
+  }
 
-  // 2. Already booked for this payment (e.g. the request was sent twice)? Return that booking.
+  // 2. Already booked for this payment (repeat call)? Make sure the money is taken, then return it.
   const done = await findBooking(rid);
-  if (done) return done;
+  if (done) { if (st === 'authorised') await capture(paid); return done; }
 
-  // 3. Book with Duffel at the fare the customer paid for; refund if anything goes wrong.
-  let offer;
+  // 3. Book with Duffel at the fare the customer paid for.
+  let order;
   try {
-    offer = await getOffer(offerId);
+    const offer = await getOffer(offerId);
     if (Number(offer.total_amount) > Number(meta.fare) + 0.001) throw httpError(409, 'The airline raised the price before we could book.');
     const passengers = checkPassengers(b.passengers, offer, contact);
-    const order = await createOrder(offer, passengers, { type: 'balance' }, { revolut_order_id: rid });
-    return {
-      orderId: order.id,
-      ref: order.booking_reference,
-      total: Number(paid.amount) / 100,
-      currency: paid.currency,
-      test: mode() === 'test',
-      paidBy: 'revolut',
-    };
+    order = await createOrder(offer, passengers, { type: 'balance' }, { revolut_order_id: rid });
   } catch (e) {
     const again = await findBooking(rid).catch(() => null);
-    if (again) return again; // a parallel request booked it: never refund a real booking
-    const refunded = await refundAll(paid, 'Flight could not be booked');
-    console.error('Booking failed after payment', rid, offerId, e.message, 'refunded:', refunded);
+    if (again) { if (st === 'authorised') await capture(paid); return again; }
+    // Not booked: release the hold (or refund if it was already captured).
+    const released = st === 'authorised' ? await cancelHold(paid) : await refundAll(paid, 'Flight could not be booked');
+    console.error('Booking failed after payment', rid, offerId, e.message, 'released:', released);
     throw httpError(409, (e.status === 409 ? e.message + ' ' : 'We could not complete the booking with the airline. ') +
-      (refunded ? 'Your payment has been refunded in full.' : 'We will refund your payment in full; please contact us if you do not see it within 5 working days.'));
+      (released ? 'You have not been charged.' : 'Any money held on your card will be released automatically.'));
   }
+
+  // 4. Seats confirmed: take the money.
+  const captured = st === 'completed' ? true : await capture(paid);
+  return {
+    orderId: order.id,
+    ref: order.booking_reference,
+    total: Number(paid.amount) / 100,
+    currency: paid.currency,
+    test: mode() === 'test',
+    paidBy: 'revolut',
+    captured,
+  };
 });
+
+function state(o) { return String((o && o.state) || '').toLowerCase(); }
 
 // Looks for a Duffel order already created for this Revolut payment (newest 100 orders).
 async function findBooking(rid) {
