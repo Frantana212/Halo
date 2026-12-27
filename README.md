@@ -33,9 +33,14 @@ Set these in Vercel:
 
 How it works: `POST /api/pay-start` checks passengers and the latest fare, then creates a Revolut order for fare + fee with **manual capture**, so the money is only held. The page opens the pop-up. `POST /api/pay-complete` confirms with Revolut that this exact order is authorised and books with Duffel. It **captures** the money only once the airline confirms, and **releases the hold** if booking fails, so the customer is never charged for a failed booking. Repeat calls return the same booking and never book twice.
 
+### Closed-page safeguard
+If the customer closes the page right after paying, Revolut still tells Halo about the payment (`POST /api/revolut-webhook`, signed with HMAC-SHA256 and checked). Halo then finishes the booking, or releases the hold, exactly as the page would have. The passenger details needed for that are saved at `pay-start`, **encrypted** (AES-256-GCM), in a **private** Vercel Blob store, and deleted automatically after 30 days. A claim in the store makes sure the page and the notification can never both book the same payment.
+
+Needs: a private Blob store connected to the project (`BLOB_READ_WRITE_TOKEN`), `HALO_DATA_KEY` (any long random string), and, while Vercel Authentication is on, a Protection Bypass for Automation (Vercel adds `VERCEL_AUTOMATION_BYPASS_SECRET`). Then open `/api/revolut-webhook?setup=1` once per Revolut environment (sandbox, then live) to register the address. `/api/status` shows `safeguard: true` when it's on. Self-hosting: set `HALO_STORE_DIR` to a folder instead of Blob.
+
 Before going live:
+- Run `/api/revolut-webhook?setup=1` again after switching to live Revolut keys.
 - Keep your Duffel balance topped up. Every booking is paid from it.
-- Add a Revolut webhook plus a small database, so a payment still turns into a booking if the customer closes the page mid-way. Until then, check Revolut payments without a matching Duffel order daily.
 - Pay by Bank can't be tested in Revolut's sandbox, and its refunds aren't automatic. Add it after card payments are proven.
 
 ## Card payments (Duffel Cards)

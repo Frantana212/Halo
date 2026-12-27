@@ -17,7 +17,7 @@ if (existsSync(join(root, '.env'))) {
 }
 
 const routes = {};
-for (const name of ['status', 'places', 'search', 'flex', 'offer', 'book', 'card-key', 'ask', 'pay-start', 'pay-complete']) {
+for (const name of ['status', 'places', 'search', 'flex', 'offer', 'book', 'card-key', 'ask', 'pay-start', 'pay-complete', 'revolut-webhook']) {
   routes['/api/' + name] = (await import(`./api/${name}.js`)).default;
 }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
@@ -32,6 +32,8 @@ http.createServer(async (req, res) => {
     req.query = Object.fromEntries(url.searchParams);
     let raw = '';
     for await (const chunk of req) { raw += chunk; if (raw.length > 100_000) { res.status(413).json({ error: 'Too large' }); return; } }
+    req.rawBody = raw;
+    req.headers = req.headers || {};
     try { req.body = raw ? JSON.parse(raw) : {}; } catch { res.status(400).json({ error: 'Invalid JSON body.' }); return; }
     return route(req, res);
   }

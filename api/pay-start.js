@@ -1,6 +1,7 @@
 import { handler, body, httpError, bookingEnabled, mode } from '../lib/duffel.js';
 import { checkContact, checkOfferId, getOffer, checkPassengers } from '../lib/order.js';
 import { revolut, revolutMode, haloFee, minor } from '../lib/revolut.js';
+import { savePending } from '../lib/settle.js';
 
 // POST /api/pay-start — step 1 of a Revolut payment.
 // Checks the passengers and the latest fare FIRST (so nobody pays for a booking that
@@ -31,6 +32,10 @@ export default handler(['POST'], async (req) => {
       metadata: { offer_id: offerId, fare: offer.total_amount, fee: fee.toFixed(2), duffel_mode: mode() },
     },
   });
+  // Keep the booking details (encrypted) so Revolut's notification can finish the
+  // booking even if the customer closes the page after paying.
+  await savePending(order.id, { offerId, passengers: b.passengers, email: contact.email, phone: contact.phone })
+    .catch(e => console.error('Store: could not save pending payment', order.id, e.message));
   return {
     orderId: order.id,
     token: order.token || order.public_id,

@@ -3,3 +3,4 @@ node_modules
 .vercel
 public/halo-card.js
 public/halo-revolut.js
+data/
