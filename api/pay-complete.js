@@ -15,12 +15,22 @@ export default handler(['POST'], async (req) => {
   if (!/^[A-Za-z0-9-]{8,64}$/.test(rid)) throw httpError(400, 'Invalid payment reference.');
 
   // 1. Never trust the browser: ask Revolut what was actually paid.
-  const paid = await revolut(`/api/orders/${encodeURIComponent(rid)}`);
+  // Right after the pop-up says "success", the order can still be processing for a few seconds.
+  let paid = await revolut(`/api/orders/${encodeURIComponent(rid)}`);
+  for (let i = 0; i < 10 && ['pending', 'processing'].includes(String(paid.state).toLowerCase()); i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    paid = await revolut(`/api/orders/${encodeURIComponent(rid)}`);
+  }
   const meta = paid.metadata || {};
   if (meta.offer_id !== offerId) throw httpError(400, 'This payment is for a different booking.');
   const expected = minor(Number(meta.fare) + Number(meta.fee || 0));
-  if (!['completed', 'authorised'].includes(String(paid.state).toLowerCase())) {
-    throw httpError(402, 'The payment has not gone through. You have not been charged for a booking.');
+  const state = String(paid.state).toLowerCase();
+  if (!['completed', 'authorised'].includes(state)) {
+    console.error('Payment not completed', rid, 'state:', state);
+    if (['pending', 'processing'].includes(state)) {
+      throw httpError(409, 'PROCESSING: Your payment is still being confirmed by the bank. Please don\'t pay again. Tap "Check again" in a moment to finish your booking.');
+    }
+    throw httpError(402, 'The payment did not go through, so nothing was booked. If any money left your account, it will be returned automatically.');
   }
   if (Number(paid.amount) !== expected) throw httpError(400, 'Payment amount does not match the booking.');
 

@@ -747,7 +747,14 @@ async function payRevolut(){
   setStat('<span class="spin"></span> Payment received. Booking your seats with the airline…');
   try{const j=await api('/api/pay-complete',{...req,revolutOrderId:start.orderId});
     BK.ref=j.ref;BK.kind=start.mode==='sandbox'||j.test?'revtest':'live';saveTrip(j.ref,BK.kind==='revtest'?'Test booking':'Booked',start.total,start.currency);BK.busy=false;BK.step=3;bkUI()}
-  catch(e){BK.busy=false;BK.payDone=true;payBtn();setStat('');setErr(e.message)}
+  catch(e){BK.busy=false;BK.payDone=true;payBtn();setStat('');
+    if(/^PROCESSING: /.test(e.message)){setErr(e.message.replace(/^PROCESSING: /,''));BK.pending={req,start};showCheckAgain()}else setErr(e.message)}
+}
+function showCheckAgain(){if($('#chkBtn'))return;const m=$('#confirm').parentElement;const b=document.createElement('button');b.className='btn amb';b.id='chkBtn';b.textContent='Check again';m.appendChild(b);$('#confirm').style.display='none'}
+async function checkAgain(){const p=BK.pending;if(!p||BK.busy)return;BK.busy=true;const b=$('#chkBtn');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span> Checking…'}setErr('');
+  try{const j=await api('/api/pay-complete',{...p.req,revolutOrderId:p.start.orderId});BK.pending=null;
+    BK.ref=j.ref;BK.kind=p.start.mode==='sandbox'||j.test?'revtest':'live';saveTrip(j.ref,BK.kind==='revtest'?'Test booking':'Booked',p.start.total,p.start.currency);BK.busy=false;BK.step=3;bkUI()}
+  catch(e){BK.busy=false;if(b){b.disabled=false;b.textContent='Check again'}setErr(e.message.replace(/^PROCESSING: /,''))}
 }
 async function placeOrder(sid){
   const o=BK.offer;
@@ -824,6 +831,7 @@ document.addEventListener('click',e=>{
   if(T.closest('#signOut')){store.set('user',null);acctUI();close();toast('Signed out');return}
   const bk=T.closest('[data-bk]');if(bk){BK.step=+bk.dataset.bk;BK.err='';bkUI();return}
   if(T.closest('#confirm')){confirmBooking();return}
+  if(T.closest('#chkBtn')){checkAgain();return}
   if(T.closest('#balBtn')){if(BK.busy)return;BK.busy=true;payBtn();T.closest('#balBtn').disabled=true;setErr('');setStat('<span class="spin"></span> Booking with the airline…');placeOrder(null).then(()=>{const b=$('#balBtn');if(b)b.disabled=false});return}
   if(T.closest('#copyRef')){navigator.clipboard.writeText(BK.ref).then(()=>toast('Reference copied'),()=>toast('Copy not allowed here — it is '+BK.ref));return}
 });

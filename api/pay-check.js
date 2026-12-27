@@ -23,5 +23,12 @@ export default handler(['GET'], async () => {
       }
     }
   }
-  return { keyPrefix: prefix, keyLength: key.length, hasWhitespaceInside: /\s/.test(key), results: out };
+  let recent = null;
+  try {
+    const r = await fetch('https://sandbox-merchant.revolut.com/api/orders?limit=3', { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Revolut-Api-Version': '2026-10-06' } });
+    const j = await r.json().catch(() => null);
+    const list = Array.isArray(j) ? j : (j && (j.orders || j.items || j.data)) || [];
+    recent = list.slice(0, 3).map(o => ({ id: o.id, state: o.state, amount: o.amount, currency: o.currency, created_at: o.created_at, updated_at: o.updated_at, offer: o.metadata && o.metadata.offer_id }));
+  } catch (e) { recent = 'error'; }
+  return { recent, keyPrefix: prefix, keyLength: key.length, hasWhitespaceInside: /\s/.test(key), results: out };
 });
