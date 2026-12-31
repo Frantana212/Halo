@@ -53,6 +53,7 @@ Customers pay by card in Duffel's secure card form, an iframe from Duffel, so ca
 ## "Just ask" box (Claude)
 Visitors can type a trip in plain words, like "somewhere warm in February under £300". Claude turns it into up to 4 concrete searches, and Halo prices each one live with Duffel. The box appears once one of these is set in Vercel:
 - `ANTHROPIC_API_KEY` (recommended): a Claude API key from the Claude Console (platform.claude.com/settings/keys), with credits added. Optional: `ANTHROPIC_MODEL`, which defaults to `claude-haiku-5-5`.
+- or the same through **Vercel AI Gateway** (billed to Vercel, with a spending cap): `ANTHROPIC_API_KEY` = an AI Gateway key, `ANTHROPIC_BASE_URL=https://ai-gateway.vercel.sh`, `ANTHROPIC_MODEL=anthropic/claude-haiku-5.5`. This is what Halo uses now.
 - or `AWS_BEARER_TOKEN_BEDROCK` plus `BEDROCK_REGION` and `BEDROCK_MODEL_ID`, for Claude on Amazon Bedrock.
 
 If both are set, the Anthropic API is used. Each ask costs one small Claude call plus up to 4 Duffel searches.
